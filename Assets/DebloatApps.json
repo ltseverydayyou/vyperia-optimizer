@@ -1,0 +1,1658 @@
+[
+  {
+    "Id": "Microsoft.3DBuilder",
+    "Name": "3D Builder",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "3D Builder",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.3DBuilder"
+    ]
+  },
+  {
+    "Id": "Microsoft.Microsoft3DViewer",
+    "Name": "3D Viewer",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "3D Viewer",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.Microsoft3DViewer"
+    ]
+  },
+  {
+    "Id": "AcerIncorporated.AcerCareCenterS",
+    "Name": "Acer Care Center",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Acer Care Center",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AcerIncorporated.AcerCareCenterS"
+    ]
+  },
+  {
+    "Id": "AcerIncorporated.AcerRegistration",
+    "Name": "Acer Product Registration",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Acer Product Registration",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AcerIncorporated.AcerRegistration"
+    ]
+  },
+  {
+    "Id": "ACGMediaPlayer",
+    "Name": "ACG Player",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "ACG Player",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "ACGMediaPlayer"
+    ]
+  },
+  {
+    "Id": "AdobeSystemsIncorporated.AdobePhotoshopExpress",
+    "Name": "Adobe Express Photos",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Adobe Express Photos",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "AdobeSystemsIncorporated.AdobePhotoshopExpress"
+    ]
+  },
+  {
+    "Id": "Amazon.com.Amazon",
+    "Name": "Amazon",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Amazon",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "Amazon.com.Amazon"
+    ]
+  },
+  {
+    "Id": "Asphalt8Airborne",
+    "Name": "Asphalt 8: Airborne",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Asphalt 8: Airborne",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "Asphalt8Airborne",
+      "GAMELOFTSA.Asphalt8Airborne"
+    ]
+  },
+  {
+    "Id": "B9ECED6F.Glidex",
+    "Name": "ASUS GlideX",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "ASUS GlideX",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "B9ECED6F.Glidex"
+    ]
+  },
+  {
+    "Id": "B9ECED6F.ScreenPadMaster",
+    "Name": "ASUS ScreenXpert",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "ASUS ScreenXpert",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "B9ECED6F.ScreenPadMaster"
+    ]
+  },
+  {
+    "Id": "AutodeskSketchBook",
+    "Name": "Autodesk SketchBook",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Autodesk SketchBook",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "AutodeskSketchBook"
+    ]
+  },
+  {
+    "Id": "king.com.BubbleWitch3Saga",
+    "Name": "Bubble Witch 3 Saga",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Bubble Witch 3 Saga",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "king.com.BubbleWitch3Saga"
+    ]
+  },
+  {
+    "Id": "CaesarsSlotsFreeCasino",
+    "Name": "Caesars Casino - Casino Slots Game",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Caesars Casino - Casino Slots Game",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "CaesarsSlotsFreeCasino"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsCalculator",
+    "Name": "Calculator",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Calculator",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsCalculator"
+    ]
+  },
+  {
+    "Id": "king.com.CandyCrushSaga",
+    "Name": "Candy Crush Saga",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Candy Crush Saga",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "king.com.CandyCrushSaga"
+    ]
+  },
+  {
+    "Id": "king.com.CandyCrushSodaSaga",
+    "Name": "Candy Crush Soda Saga",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Candy Crush Soda Saga",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "king.com.CandyCrushSodaSaga"
+    ]
+  },
+  {
+    "Id": "Clipchamp.Clipchamp",
+    "Name": "Clipchamp",
+    "Description": "Microsoft’s video editor.",
+    "Search": "Microsoft Clipchamp",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Clipchamp.Clipchamp"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsAlarms",
+    "Name": "Clock",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Clock",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsAlarms"
+    ]
+  },
+  {
+    "Id": "ActiproSoftwareLLC",
+    "Name": "Code Writer",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Actipro Code Writer",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "ActiproSoftwareLLC",
+      "ActiproSoftwareLLC.562882FEEB491"
+    ]
+  },
+  {
+    "Id": "COOKINGFEVER",
+    "Name": "Cooking Fever",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Cooking Fever",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "COOKINGFEVER"
+    ]
+  },
+  {
+    "Id": "Microsoft.Windows.AIHub",
+    "Name": "Copilot+ AI Hub",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Copilot+ AI Hub",
+    "Category": "Windows AI",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Windows.AIHub"
+    ]
+  },
+  {
+    "Id": "Microsoft.549981C3F5F10",
+    "Name": "Cortana",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Cortana",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.549981C3F5F10"
+    ]
+  },
+  {
+    "Id": "CyberLinkMediaSuiteEssentials",
+    "Name": "CyberLink Media Suite",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "CyberLink Media Suite",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "CyberLinkMediaSuiteEssentials",
+      "DB6EA5DB.CyberLinkMediaSuiteEssentials"
+    ]
+  },
+  {
+    "Id": "DellInc.DellDigitalDelivery",
+    "Name": "Dell Digital Delivery",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Dell Digital Delivery",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "DellInc.DellDigitalDelivery"
+    ]
+  },
+  {
+    "Id": "DellInc.DellMobileConnect",
+    "Name": "Dell Mobile Connect",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Dell Mobile Connect",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "DellInc.DellMobileConnect"
+    ]
+  },
+  {
+    "Id": "DellInc.DellSupportAssistforPCs",
+    "Name": "Dell SupportAssist",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Dell SupportAssist",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "DellInc.DellSupportAssistforPCs"
+    ]
+  },
+  {
+    "Id": "Microsoft.Windows.DevHome",
+    "Name": "Dev Home",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Dev Home",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Windows.DevHome"
+    ]
+  },
+  {
+    "Id": "DisneyMagicKingdoms",
+    "Name": "Disney Magic Kingdoms",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Disney Magic Kingdoms",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "DisneyMagicKingdoms"
+    ]
+  },
+  {
+    "Id": "Disney.37853FC22B2CE",
+    "Name": "Disney+",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Disney+",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "Disney.37853FC22B2CE"
+    ]
+  },
+  {
+    "Id": "DrawboardPDF",
+    "Name": "Drawboard PDF",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Drawboard PDF",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "DrawboardPDF"
+    ]
+  },
+  {
+    "Id": "Duolingo-LearnLanguagesforFree",
+    "Name": "Duolingo",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Duolingo",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "Duolingo-LearnLanguagesforFree"
+    ]
+  },
+  {
+    "Id": "FACEBOOK.FACEBOOK",
+    "Name": "Facebook",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Facebook",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "FACEBOOK.FACEBOOK"
+    ]
+  },
+  {
+    "Id": "MicrosoftCorporationII.MicrosoftFamily",
+    "Name": "Family",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Family",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "MicrosoftCorporationII.MicrosoftFamily"
+    ]
+  },
+  {
+    "Id": "FarmVille2CountryEscape",
+    "Name": "FarmVille 2: Country Escape",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "FarmVille 2: Country Escape",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "FarmVille2CountryEscape"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsFeedbackHub",
+    "Name": "Feedback Hub",
+    "Description": "Send feedback and view Windows Insider announcements.",
+    "Search": "Feedback Hub",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.WindowsFeedbackHub"
+    ]
+  },
+  {
+    "Id": "Flipboard",
+    "Name": "Flipboard",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Flipboard",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "Flipboard"
+    ]
+  },
+  {
+    "Id": "Microsoft.GetHelp",
+    "Name": "Get Help",
+    "Description": "Microsoft’s support and guided troubleshooting app.",
+    "Search": "Microsoft Get Help",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.GetHelp"
+    ]
+  },
+  {
+    "Id": "Microsoft.Getstarted",
+    "Name": "Get Started",
+    "Description": "Windows setup tips and getting-started guides.",
+    "Search": "Microsoft Tips",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.Getstarted"
+    ]
+  },
+  {
+    "Id": "HiddenCity",
+    "Name": "Hidden City: Hidden Object Adventure",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Hidden City: Hidden Object Adventure",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "HiddenCity"
+    ]
+  },
+  {
+    "Id": "AD2F1837.myHP",
+    "Name": "HP",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.myHP"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPAIExperienceCenter",
+    "Name": "HP AI Experience Center",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP AI Experience Center",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPAIExperienceCenter"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPConnectedMusic",
+    "Name": "HP Connected Music",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Connected Music",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPConnectedMusic"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPConnectedPhotopoweredbySnapfish",
+    "Name": "HP Connected Photo",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Connected Photo",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPConnectedPhotopoweredbySnapfish"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPDesktopSupportUtilities",
+    "Name": "HP Desktop Support Utilities",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Desktop Support Utilities",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPDesktopSupportUtilities"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPEasyClean",
+    "Name": "HP Easy Clean",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Easy Clean",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPEasyClean"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPFileViewer",
+    "Name": "HP File Viewer",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP File Viewer",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPFileViewer"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPJumpStarts",
+    "Name": "HP JumpStarts",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP JumpStarts",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPJumpStarts"
+    ]
+  },
+  {
+    "Id": "AD2F1837.OMENCommandCenter",
+    "Name": "HP OMEN Gaming Hub",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP OMEN Gaming Hub",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.OMENCommandCenter"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPPCHardwareDiagnosticsWindows",
+    "Name": "HP PC Hardware Diagnostics Windows",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP PC Hardware Diagnostics Windows",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPPCHardwareDiagnosticsWindows"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPPrivacySettings",
+    "Name": "HP PC Privacy Settings",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP PC Privacy Settings",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPPrivacySettings"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPPowerManager",
+    "Name": "HP Power Manager",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Power Manager",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPPowerManager"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPQuickDrop",
+    "Name": "HP QuickDrop",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP QuickDrop",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPQuickDrop"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPQuickTouch",
+    "Name": "HP QuickTouch",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP QuickTouch",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPQuickTouch"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPRegistration",
+    "Name": "HP Registration",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Registration",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPRegistration"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPPrinterControl",
+    "Name": "HP Smart",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Smart",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPPrinterControl"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPSupportAssistant",
+    "Name": "HP Support Assistant",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Support Assistant",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPSupportAssistant"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPSureShieldAI",
+    "Name": "HP Sure Shield AI",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Sure Shield AI",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPSureShieldAI"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPSystemInformation",
+    "Name": "HP System Information",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP System Information",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPSystemInformation"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPWelcome",
+    "Name": "HP Welcome",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP Welcome",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPWelcome"
+    ]
+  },
+  {
+    "Id": "AD2F1837.HPWorkWell",
+    "Name": "HP WorkWell",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "HP WorkWell",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "AD2F1837.HPWorkWell"
+    ]
+  },
+  {
+    "Id": "HULULLC.HULUPLUS",
+    "Name": "Hulu",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Hulu",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "HULULLC.HULUPLUS"
+    ]
+  },
+  {
+    "Id": "iHeartRadio",
+    "Name": "iHeart: Radio, Music, Podcasts",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "iHeart: Radio, Music, Podcasts",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "iHeartRadio"
+    ]
+  },
+  {
+    "Id": "Facebook.Instagram",
+    "Name": "Instagram",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Instagram",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "Facebook.Instagram"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftJournal",
+    "Name": "Journal",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Journal",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftJournal"
+    ]
+  },
+  {
+    "Id": "E0469640.SmartAppearance",
+    "Name": "Lenovo Smart Appearance",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Lenovo Smart Appearance",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "E0469640.SmartAppearance"
+    ]
+  },
+  {
+    "Id": "E046963F.LenovoCompanion",
+    "Name": "Lenovo Vantage",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Lenovo Vantage",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "E046963F.LenovoCompanion"
+    ]
+  },
+  {
+    "Id": "LenovoCompanyLimited.LenovoVantageService",
+    "Name": "Lenovo Vantage Service",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Lenovo Vantage Service",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "LenovoCompanyLimited.LenovoVantageService"
+    ]
+  },
+  {
+    "Id": "LGElectronics.LGMonitorApp",
+    "Name": "LG Monitor App Installer",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "LG Monitor App Installer",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "LGElectronics.LGMonitorApp"
+    ]
+  },
+  {
+    "Id": "LinkedInforWindows",
+    "Name": "LinkedIn",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "LinkedIn",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "LinkedInforWindows"
+    ]
+  },
+  {
+    "Id": "Microsoft.windowscommunicationsapps",
+    "Name": "Mail and Calendar",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Mail and Calendar",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.windowscommunicationsapps"
+    ]
+  },
+  {
+    "Id": "MarchofEmpires",
+    "Name": "March of Empires",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "March of Empires",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "MarchofEmpires"
+    ]
+  },
+  {
+    "Id": "Microsoft.ZuneMusic",
+    "Name": "Media Player",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Media Player",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.ZuneMusic"
+    ]
+  },
+  {
+    "Id": "Microsoft.M365Companions",
+    "Name": "Microsoft 365 Companions",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Microsoft 365 Companions",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.M365Companions"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftOfficeHub",
+    "Name": "Microsoft 365 Copilot",
+    "Description": "The Microsoft 365 app and its shortcuts to Office services.",
+    "Search": "Microsoft 365 Copilot",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftOfficeHub"
+    ]
+  },
+  {
+    "Id": "Microsoft.Copilot",
+    "Name": "Microsoft Copilot",
+    "Description": "The standalone Microsoft Copilot app.",
+    "Search": "Microsoft Copilot",
+    "Category": "Windows AI",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Copilot"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingNews",
+    "Name": "Microsoft News",
+    "Description": "Microsoft Start’s news reader.",
+    "Search": "Microsoft News",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.BingNews"
+    ]
+  },
+  {
+    "Id": "Microsoft.PCManager",
+    "Name": "Microsoft PC Manager",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Microsoft PC Manager",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.PCManager",
+      "Microsoft.MicrosoftPCManager"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftSolitaireCollection",
+    "Name": "Microsoft Solitaire Collection",
+    "Description": "The preinstalled Microsoft card games.",
+    "Search": "Microsoft Solitaire Collection",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.MicrosoftSolitaireCollection"
+    ]
+  },
+  {
+    "Id": "MicrosoftTeams",
+    "Name": "Microsoft Teams",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Microsoft Teams",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "MSTeams",
+      "MicrosoftTeams"
+    ]
+  },
+  {
+    "Id": "Microsoft.Todos",
+    "Name": "Microsoft To Do",
+    "Description": "Microsoft’s tasks and lists app.",
+    "Search": "Microsoft To Do",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Todos"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingTranslator",
+    "Name": "Microsoft Translator",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Microsoft Translator",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.BingTranslator"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingWeather",
+    "Name": "Microsoft Weather",
+    "Description": "The MSN Weather app.",
+    "Search": "MSN Weather",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.BingWeather"
+    ]
+  },
+  {
+    "Id": "Microsoft.Whiteboard",
+    "Name": "Microsoft Whiteboard",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Microsoft Whiteboard",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Whiteboard"
+    ]
+  },
+  {
+    "Id": "Microsoft.MixedReality.Portal",
+    "Name": "Mixed Reality Portal",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Mixed Reality Portal",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MixedReality.Portal"
+    ]
+  },
+  {
+    "Id": "MicrosoftWindows.CrossDevice",
+    "Name": "Mobile devices",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Mobile devices",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "MicrosoftWindows.CrossDevice"
+    ]
+  },
+  {
+    "Id": "Microsoft.OneConnect",
+    "Name": "Mobile Plans",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Mobile Plans",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.OneConnect"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingFinance",
+    "Name": "Money",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Money",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.BingFinance"
+    ]
+  },
+  {
+    "Id": "Microsoft.ZuneVideo",
+    "Name": "Movies & TV",
+    "Description": "Microsoft’s video rentals and playback app.",
+    "Search": "Microsoft Movies & TV",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.ZuneVideo"
+    ]
+  },
+  {
+    "Id": "9426MICRO-STARINTERNATION.MSICenter",
+    "Name": "MSI Center",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "MSI Center",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "9426MICRO-STARINTERNATION.MSICenter"
+    ]
+  },
+  {
+    "Id": "9426MICRO-STARINTERNATION.BusinessCenter",
+    "Name": "MSI Center Pro",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "MSI Center Pro",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "9426MICRO-STARINTERNATION.BusinessCenter"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingFoodAndDrink",
+    "Name": "MSN Food & Drink",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "MSN Food & Drink",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.BingFoodAndDrink"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingHealthAndFitness",
+    "Name": "MSN Health & Fitness",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "MSN Health & Fitness",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.BingHealthAndFitness"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingSports",
+    "Name": "MSN Sports",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "MSN Sports",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.BingSports"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingTravel",
+    "Name": "MSN Travel",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "MSN Travel",
+    "Category": "Windows apps",
+    "Recommended": true,
+    "AppIds": [
+      "Microsoft.BingTravel"
+    ]
+  },
+  {
+    "Id": "B9ECED6F.ASUSPCAssistant",
+    "Name": "MyASUS",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "MyASUS",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "B9ECED6F.ASUSPCAssistant"
+    ]
+  },
+  {
+    "Id": "4DF9E0F8.Netflix",
+    "Name": "Netflix",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Netflix",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "4DF9E0F8.Netflix"
+    ]
+  },
+  {
+    "Id": "Microsoft.NetworkSpeedTest",
+    "Name": "Network Speed Test",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Network Speed Test",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.NetworkSpeedTest"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsNotepad",
+    "Name": "Notepad",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Notepad",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsNotepad"
+    ]
+  },
+  {
+    "Id": "NYTCrossword",
+    "Name": "NYT Crossword",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "NYT Crossword",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "NYTCrossword"
+    ]
+  },
+  {
+    "Id": "OneCalendar",
+    "Name": "One Calendar",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "One Calendar",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "OneCalendar"
+    ]
+  },
+  {
+    "Id": "Microsoft.Office.OneNote",
+    "Name": "OneNote for Windows 10",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "OneNote for Windows 10",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Office.OneNote"
+    ]
+  },
+  {
+    "Id": "Microsoft.Messaging",
+    "Name": "Operator messages",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Operator messages",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Messaging"
+    ]
+  },
+  {
+    "Id": "Microsoft.OutlookForWindows",
+    "Name": "Outlook (new)",
+    "Description": "The Store version of Outlook.",
+    "Search": "Outlook for Windows",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.OutlookForWindows"
+    ]
+  },
+  {
+    "Id": "Microsoft.Paint",
+    "Name": "Paint",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Paint",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Paint"
+    ]
+  },
+  {
+    "Id": "Microsoft.MSPaint",
+    "Name": "Paint 3D",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Paint 3D",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MSPaint"
+    ]
+  },
+  {
+    "Id": "PandoraMediaInc",
+    "Name": "Pandora",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Pandora",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "PandoraMediaInc"
+    ]
+  },
+  {
+    "Id": "Microsoft.People",
+    "Name": "People",
+    "Description": "The legacy Microsoft People contacts app.",
+    "Search": "Microsoft People",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.People"
+    ]
+  },
+  {
+    "Id": "Microsoft.YourPhone",
+    "Name": "Phone Link",
+    "Description": "Windows integration for calls, messages, and phone notifications.",
+    "Search": "Microsoft Phone Link",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.YourPhone"
+    ]
+  },
+  {
+    "Id": "Microsoft.Windows.Photos",
+    "Name": "Photos",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Photos",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Windows.Photos"
+    ]
+  },
+  {
+    "Id": "PhototasticCollage",
+    "Name": "Phototastic Collage",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Phototastic Collage",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "PhototasticCollage"
+    ]
+  },
+  {
+    "Id": "PicsArt-PhotoStudio",
+    "Name": "Picsart - Photo Studio",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Picsart - Photo Studio",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "PicsArt-PhotoStudio"
+    ]
+  },
+  {
+    "Id": "PolarrPhotoEditorAcademicEdition",
+    "Name": "Polarr Pro Photo Editor",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Polarr Pro Photo Editor",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "PolarrPhotoEditorAcademicEdition"
+    ]
+  },
+  {
+    "Id": "Microsoft.PowerAutomateDesktop",
+    "Name": "Power Automate",
+    "Description": "Microsoft’s desktop automation app.",
+    "Search": "Microsoft Power Automate",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.PowerAutomateDesktop"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftPowerBIForWindows",
+    "Name": "Power BI",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Power BI",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftPowerBIForWindows"
+    ]
+  },
+  {
+    "Id": "AmazonVideo.PrimeVideo",
+    "Name": "Prime Video",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Prime Video",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "AmazonVideo.PrimeVideo"
+    ]
+  },
+  {
+    "Id": "Microsoft.Print3D",
+    "Name": "Print 3D",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Print 3D",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Print3D"
+    ]
+  },
+  {
+    "Id": "MicrosoftCorporationII.QuickAssist",
+    "Name": "Quick Assist",
+    "Description": "Windows remote assistance and screen sharing.",
+    "Search": "Quick Assist",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "MicrosoftCorporationII.QuickAssist"
+    ]
+  },
+  {
+    "Id": "Microsoft.RemoteDesktop",
+    "Name": "Remote Desktop",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Remote Desktop",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.RemoteDesktop"
+    ]
+  },
+  {
+    "Id": "flaregamesGmbH.RoyalRevolt",
+    "Name": "Royal Revolt! / Royal Revolt 2",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Royal Revolt! / Royal Revolt 2",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "flaregamesGmbH.RoyalRevolt"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCO.LTD.Bixby",
+    "Name": "Samsung Bixby",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Bixby",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCO.LTD.Bixby"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCoLtd.SamsungFlux",
+    "Name": "Samsung Flow",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Flow",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCoLtd.SamsungFlux"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome",
+    "Name": "Samsung Galaxy Book Experience",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Galaxy Book Experience",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCO.LTD.PCGallery",
+    "Name": "Samsung Gallery",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Gallery",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCO.LTD.PCGallery"
+    ]
+  },
+  {
+    "Id": "Sidia.LiveWallpaper",
+    "Name": "Samsung Live Wallpaper",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Samsung Live Wallpaper",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "Sidia.LiveWallpaper"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCoLtd.MultiControl",
+    "Name": "Samsung Multi control",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Multi control",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCoLtd.MultiControl"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCoLtd.SamsungNotes",
+    "Name": "Samsung Notes",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Notes",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCoLtd.SamsungNotes"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCO.LTD.PENUP",
+    "Name": "Samsung PENUP",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung PENUP",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCO.LTD.PENUP"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare",
+    "Name": "Samsung Quick Share",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Quick Share",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording",
+    "Name": "Samsung Screen recorder",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Screen recorder",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCoLtd.SecondScreen",
+    "Name": "Samsung Second screen",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Second screen",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCoLtd.SecondScreen"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows",
+    "Name": "Samsung SmartThings",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung SmartThings",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows"
+    ]
+  },
+  {
+    "Id": "SAMSUNGELECTRONICSCO.LTD.SamsungStudio",
+    "Name": "Samsung Studio",
+    "Description": "Manufacturer companion software. Check whether you use its device controls or support tools.",
+    "Search": "Samsung Studio",
+    "Category": "OEM apps",
+    "Recommended": false,
+    "AppIds": [
+      "SAMSUNGELECTRONICSCO.LTD.SamsungStudio"
+    ]
+  },
+  {
+    "Id": "Microsoft.SkypeApp",
+    "Name": "Skype",
+    "Description": "The legacy Microsoft Store Skype package.",
+    "Search": "Skype",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.SkypeApp"
+    ]
+  },
+  {
+    "Id": "SlingTV",
+    "Name": "Sling TV",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Sling TV",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "SlingTV"
+    ]
+  },
+  {
+    "Id": "Microsoft.ScreenSketch",
+    "Name": "Snipping Tool",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Snipping Tool",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.ScreenSketch"
+    ]
+  },
+  {
+    "Id": "SpotifyAB.SpotifyMusic",
+    "Name": "Spotify",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "Spotify",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "SpotifyAB.SpotifyMusic"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftStickyNotes",
+    "Name": "Sticky Notes",
+    "Description": "Microsoft’s desktop notes app.",
+    "Search": "Microsoft Sticky Notes",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftStickyNotes"
+    ]
+  },
+  {
+    "Id": "Microsoft.SurfaceHub",
+    "Name": "Surface",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Surface",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.SurfaceHub"
+    ]
+  },
+  {
+    "Id": "Microsoft.Office.Sway",
+    "Name": "Sway",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Sway",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Office.Sway"
+    ]
+  },
+  {
+    "Id": "BytedancePte.Ltd.TikTok",
+    "Name": "TikTok",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "TikTok",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "BytedancePte.Ltd.TikTok"
+    ]
+  },
+  {
+    "Id": "TuneInRadio",
+    "Name": "TuneIn Radio",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "TuneIn Radio",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "TuneInRadio"
+    ]
+  },
+  {
+    "Id": "MicrosoftCorporationII.Windows365",
+    "Name": "Windows App",
+    "Description": "Optional Microsoft Store or inbox app.",
+    "Search": "Windows App",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "MicrosoftCorporationII.Windows365"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsCamera",
+    "Name": "Windows Camera",
+    "Description": "The Windows camera and video recording app.",
+    "Search": "Windows Camera",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsCamera"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsMaps",
+    "Name": "Windows Maps",
+    "Description": "The Windows maps and offline navigation app.",
+    "Search": "Windows Maps",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsMaps"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsSoundRecorder",
+    "Name": "Windows Sound Recorder",
+    "Description": "The built-in voice recording app.",
+    "Search": "Windows Sound Recorder",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsSoundRecorder"
+    ]
+  },
+  {
+    "Id": "MicrosoftWindows.Client.WebExperience",
+    "Name": "Windows Web Experience Pack",
+    "Description": "Provides the Windows Widgets board and related web experiences. Removing it can disable Widgets for this account.",
+    "Search": "Windows Web Experience Pack",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "MicrosoftWindows.Client.WebExperience"
+    ]
+  },
+  {
+    "Id": "WinZipUniversal",
+    "Name": "WinZip Universal",
+    "Description": "Third-party Microsoft Store app.",
+    "Search": "WinZip Universal",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": [
+      "WinZipUniversal"
+    ]
+  },
+  {
+    "Id": "Microsoft.GamingApp",
+    "Name": "Xbox",
+    "Description": "The Xbox PC app and Game Pass library interface.",
+    "Search": "Xbox",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.GamingApp",
+      "Microsoft.XboxApp"
+    ]
+  },
+  {
+    "Id": "Microsoft.XboxGamingOverlay",
+    "Name": "Xbox Game Bar",
+    "Description": "The Win+G overlay, game widgets, and capture interface.",
+    "Search": "Xbox Game Bar",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.XboxGamingOverlay"
+    ]
+  },
+  {
+    "Id": "Microsoft.XboxGameOverlay",
+    "Name": "Xbox Game Overlay",
+    "Description": "Legacy Xbox gaming overlay. Removing it can affect Xbox overlay integration.",
+    "Search": "Xbox Game Overlay",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.XboxGameOverlay"
+    ]
+  }
+]

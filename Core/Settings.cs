@@ -23,6 +23,7 @@ internal sealed class SavedValue : IEquatable<SavedValue>
     public static SavedValue Missing { get; } = new("absent", "");
     public static SavedValue Number(int value) => new("dword", value.ToString(CultureInfo.InvariantCulture));
     public static SavedValue Text(string value, bool expand) => new(expand ? "expand" : "string", value);
+    internal static SavedValue Binary(byte[] value) => new("binary", Convert.ToBase64String(value));
     public static SavedValue Plan(Guid value) => new("plan", value.ToString("D"));
 
     internal static SavedValue Pack(SavedValue[] values)
@@ -81,17 +82,19 @@ internal class RegistrySetting : Setting
         this.hive = hive;
     }
 
+    protected virtual RegistryView KeyView => View;
     public override bool NeedsAdmin => hive == RegistryHive.LocalMachine;
 
     public override SavedValue Read()
     {
-        using var root = RegistryKey.OpenBaseKey(hive, View);
+        using var root = RegistryKey.OpenBaseKey(hive, KeyView);
         using var reg = root.OpenSubKey(path);
         var value = reg?.GetValue(key, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
         if (value is null) return SavedValue.Missing;
         var kind = reg!.GetValueKind(key);
         return kind switch
         {
+            RegistryValueKind.Binary => SavedValue.Binary((byte[])value),
             RegistryValueKind.DWord => SavedValue.Number((int)value),
             RegistryValueKind.String => SavedValue.Text((string)value, false),
             RegistryValueKind.ExpandString => SavedValue.Text((string)value, true),
@@ -101,7 +104,7 @@ internal class RegistrySetting : Setting
 
     public override void Write(SavedValue value)
     {
-        using var root = RegistryKey.OpenBaseKey(hive, View);
+        using var root = RegistryKey.OpenBaseKey(hive, KeyView);
         if (value.Kind == "absent")
         {
             using var existing = root.OpenSubKey(path, writable: true);
@@ -113,6 +116,7 @@ internal class RegistrySetting : Setting
                 ?? throw new InvalidOperationException("Windows could not open the required registry key.");
             switch (value.Kind)
             {
+                case "binary": reg.SetValue(key, Convert.FromBase64String(value.Data), RegistryValueKind.Binary); break;
                 case "dword": reg.SetValue(key, value.AsNumber(), RegistryValueKind.DWord); break;
                 case "string": reg.SetValue(key, value.Data, RegistryValueKind.String); break;
                 case "expand": reg.SetValue(key, value.Data, RegistryValueKind.ExpandString); break;
@@ -337,7 +341,7 @@ internal static partial class Catalog
             Adv, "Start_TrackDocs", 0, 1, "Windows may clear recent history")
     };
 
-    public static Tweak[] Tweaks { get; } = BaseTweaks.Concat(ExtraTweaks()).ToArray();
+    public static Tweak[] Tweaks { get; } = BaseTweaks.Concat(ExtraTweaks()).Concat(OptimizerTweaks()).ToArray();
 
     private static Tweak Reg(string id, string name, string cat, string desc, string path, string key, int target, int reverse,
         string? note = null, int min = 0) => new(new UserRegistry(id, name, path, key), cat, desc, target, reverse, note, min);
@@ -402,6 +406,11 @@ internal static partial class Catalog
         if (id == PowerControls.BatteryMode.Id) return PowerControls.BatteryMode;
         if (id.StartsWith("power:", StringComparison.Ordinal)) return TimeoutSetting.Resolve(id);
         if (id.StartsWith("startup:", StringComparison.OrdinalIgnoreCase)) return RunEntry(id.Substring(8));
+        if (id == HostsSetting.Instance.Id) return HostsSetting.Instance;
+        if (IntegrationTools.Resolve(id) is Setting integrated) return integrated;
+        if (RegistryRepair.Resolve(id) is Setting repair) return repair;
+        if (DnsSetting.Resolve(id) is Setting dns) return dns;
+        if (StartupTools.Resolve(id) is Setting startup) return startup;
         if (id.StartsWith("gpu:", StringComparison.OrdinalIgnoreCase) && IsGpuPath(id.Substring(4))) return GpuEntry(id.Substring(4));
         return Tweaks.FirstOrDefault(t => t.Setting.Id == id)?.Setting;
     }

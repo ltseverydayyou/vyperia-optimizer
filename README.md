@@ -6,18 +6,22 @@ A free, open-source Windows app for reversible tweaks, app debloating, and power
 
 ## Features
 
-- **115 tweaks and six presets** for Windows, gaming, privacy, browsers, and File Explorer. Search by category or status, review changes, and restore original values from Recovery.
-- **150 app entries** covering optional Windows apps, promoted software, and manufacturer utilities. Review selected apps before uninstalling them from the current account. The Reinstall tab can register a remaining local package or open Microsoft Store.
+- **161 tweaks and six presets** for Windows, gaming, privacy, browsers, and File Explorer. Search by category or status, review changes, and restore original values from Recovery.
+- **150 debloat entries** covering optional Windows apps, promoted software, and manufacturer utilities. The current-user and installed-package views show local app icons. Review selected catalog apps before uninstalling. Use Reinstall to register a remaining package or open Microsoft Store.
 - **Windows provisioning** controls for packages Windows preinstalls when new accounts are created.
 - **26 optional feature entries** using Windows servicing to disable or restore components where available.
 - **Power plans** for Balanced, Power Saver, High Performance, and Ultimate Performance where Windows exposes their templates. Edit screen and sleep timers, AC and battery power modes, and per-app GPU preferences.
-- **Purple by default**, with saved Purple, Mint, Blue, and Rose accent choices.
+- **Purple by default**, with dark and light appearance, preset or custom accents, and an optional compact sidebar.
 - **Tray icon** with a styled right-click menu for window controls, power plans, debloating, presets, updates, and Exit.
 - **Taskbar shortcuts** for opening Vyperia, reviewing the gaming preset, managing power, debloating, and checking for updates.
 - **Optional sign-in actions** to open in the tray and apply a selected plan or eligible preset once when you sign in.
-- **Update checker** for releases published to this project. Open the release page to review and download updates.
-- **Cleanup tools** to preview eligible temporary files and inspect or empty the Recycle Bin.
-- **Startup entries** with command backups, plus network adapter details, a ping test, and DNS-cache clearing.
+- **Update checker** for new versions and refreshed builds published to this project. Open the release page to review and download updates.
+- **Startup manager** with app icons, search, source and status filters, current and all-user Run keys, startup folders, Task Manager approval states, state backup and import, and Recovery for removed entries.
+- **App downloader** with 110 WinGet packages, installer download or installation, architecture selection, and a destination folder.
+- **Cleaner** with a file-by-file preview of temporary files, crash reports, selected browser caches and profile data, shader cache, and Recycle Bin contents.
+- **Network and Hosts** with custom or preset IPv4 and IPv6 DNS per adapter, a ping test, DNS-cache clearing, and a hosts-file editor with backup.
+- **Diagnostics** for file locks, physical disk and process I/O, and hardware reports you can copy or save.
+- **Registry repair and integration** for common local restrictions, Windows Firewall, environment variables, and a desktop context menu shortcut.
 
 ## Run
 
@@ -33,11 +37,17 @@ Use the Power page to select an installed plan. If a standard plan is missing, c
 
 Performance plans may increase heat and battery use. Timer values use minutes, with **0** meaning **Never**. Recovery saves original plan choices, timers, and power modes.
 
+### App downloads and cleanup
+
+The downloader uses Microsoft App Installer's Windows Package Manager. Availability and supported architectures depend on the package publisher. Enable WinGet through the Microsoft Store App Installer link inside the app.
+
+The Cleaner previews what will be deleted. Browser sessions, passwords, cookies, and the Recycle Bin require an explicit selection. Use Firefox's own history controls to preserve bookmarks.
+
 ### Debloat and recovery
 
 Removing an app may remove its local data. Reinstall availability depends on Windows and Microsoft Store. Removing provisioning affects future accounts and requires the original packages and any dependencies or licenses to reverse.
 
-Disabling optional Windows features can affect dependent apps and may require a restart. Explorer, Start, browser, and policy changes may need a sign-out or restart. Device capabilities, drivers, Windows editions, and domain or MDM policies affect availability.
+Disabling optional Windows features can affect dependent apps and may require a restart. Explorer, Start, browser, and policy changes may need a sign-out or restart. Device capabilities, drivers, Windows editions, and domain or MDM policies affect availability. Advanced tweaks can affect Windows Update, Explorer SmartScreen, system recovery, networking, and other Windows functions. Reboot where indicated.
 
 ## Build
 
@@ -49,7 +59,7 @@ Install the .NET SDK and the .NET Framework 4.8 developer pack on Windows.
 
 The portable executable and checksum are created under `dist\<version>\`.
 
-For a future release, update `<Version>` in `Vyperia.Optimizer.csproj`, build, and publish the executable with a matching version tag such as `v1.0.1`. The update checker compares numeric release versions from this project's latest stable release.
+For a future release, update `<Version>` in `Vyperia.Optimizer.csproj`, build, and publish the executable with a matching version tag such as `v1.0.1`. The update checker compares the latest release tag and uses the published checksum to recognize a replacement build with the same tag.
 
 ## Open-source references
 
@@ -59,7 +69,9 @@ The settings engine and desktop interface are maintained in this project. Catalo
 - [Raphire's Win11Debloat catalog](https://github.com/Raphire/Win11Debloat/blob/516fe42d47a57ef3f12e505b2bf260f215677ed9/Config/Apps.json), [labels](https://github.com/Raphire/Win11Debloat/blob/516fe42d47a57ef3f12e505b2bf260f215677ed9/Config/Languages/en-US/Apps.json), and [registry examples](https://github.com/Raphire/Win11Debloat/tree/516fe42d47a57ef3f12e505b2bf260f215677ed9/Regfiles).
 - [farag2's Sophia Script](https://github.com/farag2/Sophia-Script-for-Windows/blob/b9010fced373be52f0ac0618edb2c55e3dd255e6/src/Sophia_Script_for_Windows_11/Module/Sophia.psm1).
 
-Their license notices are preserved in [Notices](Notices). Modified Inter fonts use the [SIL Open Font License](Assets/Inter-OFL.txt).
+The feature list and workflows in [hellzerg Optimizer](https://github.com/hellzerg/optimizer) informed the Windows tools. Vyperia implements them independently.
+
+The MIT license notices are preserved in [Notices](Notices). Modified Inter fonts use the [SIL Open Font License](Assets/Inter-OFL.txt).
 
 ## Windows references
 
@@ -73,6 +85,10 @@ Their license notices are preserved in [Notices](Notices). Modified Inter fonts 
 - [Sign-in startup entries](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
 - [Windows AI policies](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowsai)
 - [Microsoft Edge policies](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies)
+- [WinGet downloads](https://learn.microsoft.com/en-us/windows/package-manager/winget/download)
+- [Netsh network and DNS commands](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-interface)
+- [Windows Restart Manager](https://learn.microsoft.com/en-us/windows/win32/rstmgr/functions)
+- [Windows Update policies](https://learn.microsoft.com/en-us/windows/deployment/update/waas-wu-settings)
 
 ## License
 

@@ -53,6 +53,15 @@ public partial class MainWindow
         };
     }
 
+    private FrameworkElement AppMark(ImageSource? icon, string fallback)
+    {
+        FrameworkElement element = icon is null ? Glyph(fallback, 34) : new Image
+        { Source = icon, Width = 30, Height = 30, Stretch = Stretch.Uniform };
+        element.Margin = new Thickness(0, 0, 11, 0);
+        element.VerticalAlignment = VerticalAlignment.Center;
+        return element;
+    }
+
     private System.Windows.Shapes.Path DrawIcon(string name, double size = 18, string? color = null)
     {
         string data = name switch
@@ -72,6 +81,9 @@ public partial class MainWindow
             "memory" => "M 4,7 L 20,7 L 20,17 L 4,17 Z M 7,10 L 9,10 L 9,14 L 7,14 Z M 11,10 L 13,10 L 13,14 L 11,14 Z M 15,10 L 17,10 L 17,14 L 15,14 Z M 7,17 L 7,20 M 11,17 L 11,20 M 15,17 L 15,20",
             "search" => "M 11,5 A 6,6 0 1 1 10.99,5 M 15.3,15.3 L 20,20",
             "disk" => "M 4,6 L 20,6 L 22,13 L 22,18 L 2,18 L 2,13 Z M 2,13 L 22,13 M 17,15.5 L 17,15.6 M 19.5,15.5 L 19.5,15.6",
+            "download" => "M12,3 V16 M6,10 L12,16 18,10 M4,16 V20 H20 V16",
+            "clean" => "M15,4 L20,9 13,16 8,11 Z M8,11 L4,13 3,19 9,21 13,16 M6,16 L9,19",
+            "lock" => "M6,10 H18 V21 H6 Z M8,10 V7 A4,4 0 0 1 16,7 V10 M12,14 V17",
             "error" => "M 12,3 L 22,20 L 2,20 Z M 12,9 L 12,14 M 12,17 L 12,17.1",
             _ => "M 6,12 L 18,12 M 13,7 L 18,12 L 13,17"
         };
@@ -207,7 +219,7 @@ public partial class MainWindow
         };
         dialog.SourceInitialized += (_, _) =>
         {
-            int enabled = 1;
+            int enabled = prefs.Light ? 0 : 1;
             DwmSetWindowAttribute(new WindowInteropHelper(dialog).Handle, 20, ref enabled, sizeof(int));
         };
         var root = new StackPanel { Margin = new Thickness(23) };

@@ -14,6 +14,7 @@ public partial class MainWindow
     private const string NewUsersPage = "New accounts";
     private const string ComponentsPage = "Windows features";
     private const string RemovedPage = "Reinstall";
+    private const string InventoryPage = "Installed packages";
 
     private readonly HashSet<StoreApp> appPicks = new();
     private readonly HashSet<StoreApp> provisionPicks = new();
@@ -64,7 +65,7 @@ public partial class MainWindow
     {
         Heading("Windows debloat", "Review installed apps, default apps for new accounts, and optional Windows features.");
         var tabs = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-        foreach (string name in new[] { CurrentAppsPage, NewUsersPage, ComponentsPage, RemovedPage })
+        foreach (string name in new[] { CurrentAppsPage, NewUsersPage, ComponentsPage, RemovedPage, InventoryPage })
         {
             var tab = ButtonOf(name, () =>
             {
@@ -79,6 +80,7 @@ public partial class MainWindow
         Page.Children.Add(tabs);
         switch (debloatTab)
         {
+            case InventoryPage: ShowPackageInventory(); break;
             case NewUsersPage: ShowProvisioned(); break;
             case ComponentsPage: ShowFeatures(); break;
             case RemovedPage: ShowReinstall(); break;
@@ -223,7 +225,8 @@ public partial class MainWindow
                 else if (!installedHere) action = StoreLink(app, "Find in Store");
                 string badge = app.Category + (app.Recommended ? "  ·  Recommended" : "") +
                     (installedHere ? (allowed.Contains(app) ? "  ·  Installed" : "  ·  Protected by Windows") : "  ·  Not installed");
-                DebloatRow(wall, app.Name, app.Description, badge, action, string.Join("\n", app.Packages));
+                DebloatRow(wall, app.Name, app.Description, badge, action, string.Join("\n", app.Packages),
+                    row.Items.Select(item => item.Icon).FirstOrDefault(icon => icon is not null), "box");
             }
             if (wall.Children.Count == 0)
                 Notice(appQuery.Length == 0 && appFilter == "Installed" && debloatGroup == "All categories"
@@ -405,7 +408,7 @@ public partial class MainWindow
             var local = ButtonOf("Try local reinstall", () => _ = Reinstall(app, removed));
             var store = StoreLink(app, "Microsoft Store");
             local.IsEnabled = removed.Families.Length > 0;
-            DebloatRow(Page, app.Name, app.Description, app.Category, Buttons(local, store));
+            DebloatRow(Page, app.Name, app.Description, app.Category, Buttons(local, store), fallback: "box");
         }
         if (count == 0) Notice("No removed apps need reinstalling.");
     }
@@ -443,7 +446,8 @@ public partial class MainWindow
         return box;
     }
 
-    private void DebloatRow(Panel list, string name, string desc, string badge, FrameworkElement? action, string? detail = null)
+    private void DebloatRow(Panel list, string name, string desc, string badge, FrameworkElement? action, string? detail = null,
+        System.Windows.Media.ImageSource? icon = null, string? fallback = null)
     {
         var info = new StackPanel { Margin = new Thickness(0, 0, 12, 0), ToolTip = detail };
         var title = Text(name, 14, bold: true);
@@ -454,9 +458,53 @@ public partial class MainWindow
         meta.Margin = new Thickness(0, 5, 0, 0);
         info.Children.Add(meta);
         if (action is not null) action.VerticalAlignment = VerticalAlignment.Center;
-        var card = Shell(action is null ? info : Split(info, action), inset: 13);
+        FrameworkElement left = info;
+        if (icon is not null || fallback is not null)
+        {
+            var row = new DockPanel();
+            var mark = AppMark(icon, fallback ?? "box");
+            DockPanel.SetDock(mark, Dock.Left);
+            row.Children.Add(mark);
+            row.Children.Add(info);
+            left = row;
+        }
+        var card = Shell(action is null ? left : Split(left, action), inset: 13);
         card.Margin = new Thickness(0, 0, 0, 8);
         list.Children.Add(card);
+    }
+
+    private string inventoryQuery = "";
+
+    private void ShowPackageInventory()
+    {
+        if (!scannedApps || packageError is not null)
+        {
+            Notice(packageError ?? "Reading installed packages…", packageError is null ? "Muted" : "Danger");
+            return;
+        }
+        var list = new StackPanel();
+        var search = SearchField(SearchBox("Search package names", inventoryQuery, value => { inventoryQuery = value; Draw(); }), "Search package names");
+        Page.Children.Add(Split(Body("All registered app packages for this account. Use the Current user tab to review catalog removals."), search));
+        Page.Children.Add(list);
+        Draw();
+
+        void Draw()
+        {
+            list.Children.Clear();
+            var matches = inventory.GroupBy(item => item.Family, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new { Item = group.First(), Icon = group.Select(item => item.Icon).FirstOrDefault(icon => icon is not null), Protected = group.Any(item => item.NonRemovable) })
+                .Select(row => new { Row = row, App = Debloat.Apps.FirstOrDefault(a => a.Packages.Contains(row.Item.Name, StringComparer.OrdinalIgnoreCase)) })
+                .Where(row => Contains((row.App?.Name ?? row.Row.Item.DisplayName) + " " + row.Row.Item.Family, inventoryQuery))
+                .OrderBy(row => row.App?.Name ?? row.Row.Item.DisplayName ?? row.Row.Item.Name);
+            foreach (var item in matches)
+            {
+                var package = item.Row.Item;
+                var store = item.App is null ? null : StoreLink(item.App, "Find in Store");
+                DebloatRow(list, item.App?.Name ?? package.DisplayName ?? package.Name, package.Family,
+                    item.Row.Protected ? "Protected by Windows" : "Installed", store, package.FullName, item.Row.Icon, "box");
+            }
+            if (list.Children.Count == 0) Notice("No packages match this search.", parent: list);
+        }
     }
 
     private static bool MatchesApp(StoreApp app, string input) =>

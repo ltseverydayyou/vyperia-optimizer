@@ -87,59 +87,8 @@ public partial class MainWindow
         _ = ChangeSettings(new[] { ((Setting)Catalog.Power, SavedValue.Plan(plan.Id)) }, "Switching power plans…");
     }
 
-    private void ShowStartup()
+    private void ShowPinger()
     {
-        Heading("Startup entries", "Manage apps registered in this account’s Windows Run key. Removing an entry stops that launch at the next sign-in.");
-        var windows = ButtonOf("Open Windows Startup Apps  →", () => Open("ms-settings:startupapps"));
-        windows.HorizontalAlignment = HorizontalAlignment.Left;
-        windows.Margin = new Thickness(0, 0, 0, 15);
-        Page.Children.Add(windows);
-        if (state.StartupError is string err) Notice(err, "Danger");
-        if (state.RecoveryError is string dataError) Notice(dataError, "Danger");
-        if (state.StartupItems.Count == 0)
-        {
-            Notice(state.Ready ? "No startup entries found in this account’s Run key." : "Reading startup entries…");
-            return;
-        }
-
-        foreach (var entry in state.StartupItems)
-        {
-            var hasValue = state.Values.TryGetValue(entry.Id, out var value) && value.Kind != "absent";
-            var backup = state.Journal.Get(entry.Id);
-            var details = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
-            details.Children.Add(Text(string.IsNullOrEmpty(entry.Name) ? "(Default)" : entry.Name, 14, bold: true));
-            string desc = hasValue ? value!.Data : backup?.Before.Data ?? "Unavailable";
-            var command = Text(desc, 11.5, "Muted");
-            command.Margin = new Thickness(0, 5, 0, 0);
-            command.TextWrapping = TextWrapping.NoWrap;
-            command.TextTrimming = TextTrimming.CharacterEllipsis;
-            command.ToolTip = desc;
-            details.Children.Add(command);
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            if (backup is not null)
-                actions.Children.Add(ButtonOf("Restore entry", () =>
-                {
-                    if (Confirm("Restore startup entry?", "This entry can launch again at the next sign-in.", new[] { entry.Name }, "Restore", "timer"))
-                        _ = RestoreSettings(new[] { backup });
-                }));
-            else if (hasValue)
-            {
-                var disable = ButtonOf("Remove entry", () =>
-                {
-                    if (Confirm("Remove startup entry?", "Vyperia saves the command in Recovery. The app stays installed.",
-                        new[] { entry.Name }, "Remove entry", "timer"))
-                        _ = ChangeSettings(new[] { (entry, SavedValue.Missing) }, "Removing startup entry…");
-                });
-                disable.IsEnabled = state.RecoveryError is null;
-                actions.Children.Add(disable);
-            }
-            Full(Split(details, actions));
-        }
-    }
-
-    private void ShowNetwork()
-    {
-        Heading("Network tools", "Inspect active adapters, check latency to a host, and clear cached DNS lookups.");
         var grid = Cards(2);
         var ping = new StackPanel();
         ping.Children.Add(Glyph("network"));
@@ -178,22 +127,6 @@ public partial class MainWindow
             ButtonOf("Network settings", () => Open("ms-settings:network-status"))));
         Card(grid, dns);
 
-        SectionTitle("Active adapters");
-        if (adapters is null || adapters.Length == 0)
-        {
-            Notice(adapters is null ? "Reading network adapters…" : "Windows reports no active adapters with a gateway or DNS.");
-            return;
-        }
-        foreach (string adapter in adapters)
-        {
-            var body = adapter.Split(new[] { '\n' }, 2);
-            var panel = new StackPanel();
-            panel.Children.Add(Text(body[0], 14, bold: true));
-            var servers = Body(body.Length == 2 ? body[1] : "");
-            servers.Margin = new Thickness(0, 4, 0, 0);
-            panel.Children.Add(servers);
-            Full(panel);
-        }
     }
 
     private Task Ping() => Run(async () =>

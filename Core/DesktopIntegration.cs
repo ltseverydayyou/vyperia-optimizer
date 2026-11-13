@@ -44,6 +44,8 @@ internal static class DesktopIntegration
         AddTask(list, "Review gaming preset", "--gaming", "Review changes for the gaming preset");
         AddTask(list, "Manage power plans", "--power", "Open Windows power plans and power modes");
         AddTask(list, "Debloat Windows", "--debloat", "Review optional apps and components");
+        AddTask(list, "Open Cleaner", "--cleaner", "Preview files before removing them");
+        AddTask(list, "Hardware report", "--hardware", "View and export system information");
         AddTask(list, "Check for updates", "--updates", "Check GitLab for a newer release");
         try { JumpList.SetJumpList(Application.Current, list); }
         catch (Exception error) when (error is InvalidOperationException or COMException)
@@ -59,7 +61,7 @@ internal static class DesktopIntegration
             Description = desc, WorkingDirectory = Path.GetDirectoryName(Executable)
         });
 
-    private static readonly string[] Actions = { "--show", "--power", "--debloat", "--gaming", "--updates", "--startup" };
+    private static readonly string[] Actions = { "--show", "--power", "--debloat", "--gaming", "--cleaner", "--hardware", "--updates", "--startup" };
 
     internal static string ActionFor(string[] args) => Actions.FirstOrDefault(args.Contains) ?? "--show";
 

@@ -14,6 +14,9 @@ internal sealed class PackageInfo
     [DataMember] public string Family { get; set; } = "";
     [DataMember] public string FullName { get; set; } = "";
     [DataMember] public bool NonRemovable { get; set; }
+    [DataMember] public string? DisplayName { get; set; }
+    [DataMember] public string Location { get; set; } = "";
+    public System.Windows.Media.ImageSource? Icon { get; set; }
 }
 
 [DataContract]
@@ -55,7 +58,7 @@ internal sealed class ProvisionedPackage
 internal static class Debloat
 {
     private const string CurrentApps = "Get-AppxPackage -PackageTypeFilter Main,Bundle | Where-Object { !$_.IsFramework -and !$_.IsResourcePackage }";
-    private const string Projection = "Select-Object Name,NonRemovable,@{n='Family';e={$_.PackageFamilyName}},@{n='FullName';e={$_.PackageFullName}}";
+    private const string Projection = "Select-Object Name,NonRemovable,@{n='DisplayName';e={$display[$_.PackageFamilyName]}},@{n='Location';e={$_.InstallLocation}},@{n='Family';e={$_.PackageFamilyName}},@{n='FullName';e={$_.PackageFullName}}";
 
     public static StoreApp[] Apps => StoreCatalog.Value;
 
@@ -69,8 +72,16 @@ internal static class Debloat
     public static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
     private static string PsArray(IEnumerable<string> values) => "@(" + string.Join(",", values.Select(Quote)) + ")";
 
-    public static Task<PackageInfo[]> ScanApps() => WindowsTools.Query<PackageInfo[]>(
-        "$items = @(" + CurrentApps + " | " + Projection + "); ConvertTo-Json -InputObject $items -Compress");
+    public static async Task<PackageInfo[]> ScanApps()
+    {
+        var items = await WindowsTools.Query<PackageInfo[]>(
+            "$display=@{}; try { Get-StartApps -ErrorAction Stop | ForEach-Object { if ($_.AppID -like '*!*') { $display[$_.AppID.Split('!')[0]]=$_.Name } } } catch {}; $items = @(" + CurrentApps + " | " + Projection + "); ConvertTo-Json -InputObject $items -Compress").ConfigureAwait(false);
+        return await Task.Run(() =>
+        {
+            foreach (var item in items) item.Icon = AppIcons.Package(item);
+            return items;
+        }).ConfigureAwait(false);
+    }
 
     public static Task<ProvisionedPackage[]> ScanProvisioned() => WindowsTools.Query<ProvisionedPackage[]>(
         "$items = @(Get-AppxProvisionedPackage -Online | Select-Object DisplayName,PackageName); ConvertTo-Json -InputObject $items -Compress");

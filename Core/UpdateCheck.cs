@@ -3,6 +3,8 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.Serialization;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace Vyperia.Optimizer;
@@ -49,6 +51,20 @@ internal static class UpdateCheck
         if (meta >= 0) clean = clean.Substring(0, meta);
         if (!Version.TryParse(clean, out var value)) return null;
         return new Version(value.Major, value.Minor, Math.Max(0, value.Build), Math.Max(0, value.Revision));
+    }
+
+    internal static async Task<bool> HasSameVersionRebuild(ReleaseInfo release)
+    {
+        using var response = await Client.GetAsync(Page(release) + "/downloads/SHA256SUMS.txt").ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        response.EnsureSuccessStatusCode();
+        string content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        var expected = Regex.Match(content, @"(?im)^([0-9a-f]{64})[ \t]+\*?Vyperia-Optimizer\.exe[ \t]*\r?$");
+        if (!expected.Success) return false;
+        using var sha = SHA256.Create();
+        using var exe = File.OpenRead(DesktopIntegration.Executable);
+        string current = BitConverter.ToString(sha.ComputeHash(exe)).Replace("-", "");
+        return !string.Equals(current, expected.Groups[1].Value, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static string Page(ReleaseInfo release) => ReleasesUrl + "/" + Uri.EscapeDataString(release.Tag);

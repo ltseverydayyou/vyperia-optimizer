@@ -39,7 +39,7 @@ internal static class WindowsTools
         if (process is null) throw new InvalidOperationException("Windows could not restart Vyperia as administrator.");
     }
 
-    private static async Task<string> Capture(ProcessStartInfo info, int limitSeconds = 60, string? input = null)
+    internal static async Task<string> Capture(ProcessStartInfo info, int limitSeconds = 60, string? input = null)
     {
         info.UseShellExecute = false;
         info.CreateNoWindow = true;
@@ -145,17 +145,6 @@ internal static class WindowsTools
         await Task.Run(() => process.WaitForExit()).ConfigureAwait(false);
         if (process.ExitCode != 0)
             throw new InvalidOperationException("Windows could not create a restore point. Check that System Protection is enabled for the system drive and that Windows has not already created a recent point.");
-    }
-
-    public static string[] NetworkSummary()
-    {
-        return NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .Select(n => (Name: n.Name, Props: n.GetIPProperties(), Speed: n.Speed))
-            .Where(n => n.Props.GatewayAddresses.Count > 0 || n.Props.DnsAddresses.Count > 0)
-            .Select(n => n.Name + (n.Speed > 0 ? " · " + (n.Speed / 1_000_000) + " Mbps link" : "") +
-                "\nDNS  " + (n.Props.DnsAddresses.Count == 0 ? "Unavailable" : string.Join(", ", n.Props.DnsAddresses)))
-            .ToArray();
     }
 
     public static async Task<string> PingHost(string input)

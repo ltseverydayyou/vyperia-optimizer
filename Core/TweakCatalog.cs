@@ -136,9 +136,9 @@ internal static partial class Catalog
     }
 
     private static Tweak User(string id, string name, string category, string info, string path, string key, int value,
-        string? note = null, int min = 0, bool managed = false, bool enterprise = false, bool deliberate = false) =>
+        string? note = null, int min = 0, bool managed = false, bool enterprise = false, bool deliberate = false, int max = int.MaxValue) =>
         new(new UserRegistry(id, name, path, key), category, info, SavedValue.Number(value), SavedValue.Missing,
-            note, min, managed: managed, enterprise: enterprise, deliberate: deliberate);
+            note, min, max: max, managed: managed, enterprise: enterprise, deliberate: deliberate);
 
     private static Tweak Machine(string id, string name, string category, string info, string path, string key, int value,
         string? note = null, int min = 0, bool managed = false, bool enterprise = false, bool deliberate = true) =>

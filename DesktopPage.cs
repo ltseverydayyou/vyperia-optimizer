@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -40,14 +41,53 @@ public partial class MainWindow
 
     private static Color ParseColor(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
-    private void ApplyAccent(string name)
+    private void ApplyAppearance()
     {
-        var theme = Themes.FirstOrDefault(item => item.Name == name);
-        if (theme.Name is null) theme = Themes[0];
+        var res = Application.Current.Resources;
+        var colors = prefs.Light ? new[] { "#F5F1FA", "#EDE6F7", "#FFFFFF", "#F0E9FB", "#F8F4FC", "#D8CAE7", "#251734", "#584B68", "#805011", "#9A3038", "#FCEDEF" } :
+            new[] { "#15121E", "#110E19", "#201A2C", "#2B2340", "#181322", "#372D49", "#F3EEFB", "#B9AEC8", "#FFC47E", "#FFAAA6", "#4B292B" };
+        var surfaces = new[] { "Bg", "Sidebar", "Panel", "PanelHover", "PanelDeep", "Stroke", "Ink", "Muted", "Amber", "Danger", "DangerSoft" };
+        for (int i = 0; i < surfaces.Length; i++) res[surfaces[i]] = new SolidColorBrush(ParseColor(colors[i]));
+
+        var chosen = Themes.FirstOrDefault(item => item.Name == prefs.Theme);
+        if (chosen.Name is null) chosen = Themes[0];
+        Color accent = ParseColor(chosen.Accent);
+        if (prefs.CustomAccent is string custom && System.Text.RegularExpressions.Regex.IsMatch(custom, "^#[0-9a-fA-F]{6}$"))
+            accent = ParseColor(custom);
+        accent = prefs.Light ? Mix(accent, Colors.Black, .4) : Mix(accent, Colors.White, .14);
+        var ink = Luminance(accent) > .19 ? Colors.Black : Colors.White;
+        var bg = ParseColor(colors[2]);
         var keys = new[] { "Accent", "AccentHover", "AccentPress", "AccentSoft", "AccentInk", "AccentBorder" };
-        var colors = new[] { theme.Accent, theme.Hover, theme.Press, theme.Soft, theme.Ink, theme.Edge };
-        for (int i = 0; i < keys.Length; i++)
-            Application.Current.Resources[keys[i]] = new SolidColorBrush(ParseColor(colors[i]));
+        var palette = new[] { accent, Mix(accent, ink, .12), Mix(accent, ink, .22),
+            Mix(bg, accent, .14), ink, Mix(bg, accent, .46) };
+        for (int i = 0; i < keys.Length; i++) res[keys[i]] = new SolidColorBrush(palette[i]);
+
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            int enabled = prefs.Light ? 0 : 1;
+            if (DwmSetWindowAttribute(hwnd, 20, ref enabled, sizeof(int)) != 0)
+                DwmSetWindowAttribute(hwnd, 19, ref enabled, sizeof(int));
+        }
+    }
+
+    private static Color Mix(Color first, Color second, double amount) => Color.FromRgb(
+        (byte)(first.R + (second.R - first.R) * amount), (byte)(first.G + (second.G - first.G) * amount),
+        (byte)(first.B + (second.B - first.B) * amount));
+
+    private static double Luminance(Color color)
+    {
+        double Linear(double value) => value <= .04045 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4);
+        return .2126 * Linear(color.R / 255d) + .7152 * Linear(color.G / 255d) + .0722 * Linear(color.B / 255d);
+    }
+
+    private void SetNavMode()
+    {
+        NavColumn.Width = new GridLength(prefs.CompactNavigation ? 73 : 207);
+        BrandText.Visibility = prefs.CompactNavigation ? Visibility.Collapsed : Visibility.Visible;
+        VersionLabel.Visibility = BrandText.Visibility;
+        foreach (var button in nav.Values)
+            ((StackPanel)button.Content).Children[1].Visibility = BrandText.Visibility;
     }
 
     private void LoadTray()
@@ -103,6 +143,8 @@ public partial class MainWindow
         {
             case "--power": Go(Power); break;
             case "--debloat": Go(Apps); break;
+            case "--cleaner": Go(CleanerPage); break;
+            case "--hardware": Go(HardwarePage); break;
             case "--gaming": ReviewGaming(); break;
             case "--updates": _ = CheckUpdates(true); break;
         }
@@ -161,6 +203,8 @@ public partial class MainWindow
             }, !busy && state.RecoveryError is null && choice.Name != state.PlanName);
         }
         Add("Debloat Windows", "box", () => HandleShellAction("--debloat"));
+        Add("Cleaner", "clean", () => HandleShellAction("--cleaner"));
+        Add("Hardware report", "memory", () => HandleShellAction("--hardware"));
         Add("Review gaming preset", "game", () => HandleShellAction("--gaming"));
         Line();
         Add("App settings", "settings", () => { ShowWindow(); if (!busy) Go(SettingsPage); }, !busy);
@@ -224,7 +268,7 @@ public partial class MainWindow
     }
 
     private static void TraceStartup(string name, Exception error) =>
-        System.Diagnostics.Trace.TraceWarning("Sign-in action {0}: {1}", name, error.Message);
+        AppLog.Write(name, error);
 
     private void ShowPreferences()
     {
@@ -243,14 +287,17 @@ public partial class MainWindow
             };
             var label = Text(name, 12.5);
             var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { color, label } };
-            var key = ButtonOf(row, () => SavePreferences(p => p.Theme = name));
-            var selected = prefs.Theme == name;
+            var key = ButtonOf(row, () => SavePreferences(p => { p.Theme = name; p.CustomAccent = null; }));
+            var selected = prefs.Theme == name && prefs.CustomAccent is null;
             if (selected) { key.Background = ColorOf("AccentSoft"); key.BorderBrush = ColorOf("AccentBorder"); }
             AutomationProperties.SetName(key, name + " accent" + (selected ? " (selected)" : ""));
             key.Margin = new Thickness(0, 0, 7, 4);
             options.Children.Add(key);
         }
         theme.Children.Add(options);
+        theme.Children.Add(Buttons(ButtonOf("Pick a custom color", ChooseAccent)));
+        theme.Children.Add(PreferenceToggle("Light appearance", prefs.Light, value => SavePreferences(p => p.Light = value)));
+        theme.Children.Add(PreferenceToggle("Compact sidebar", prefs.CompactNavigation, value => SavePreferences(p => p.CompactNavigation = value)));
         Full(theme);
 
         var desktop = new StackPanel();
@@ -284,6 +331,73 @@ public partial class MainWindow
             () => Open(latest is null ? UpdateCheck.ReleasesUrl : UpdateCheck.Page(latest)));
         updates.Children.Add(Buttons(check, release));
         Full(updates);
+
+        var support = new StackPanel();
+        support.Children.Add(Text("Troubleshooting and support", 16, bold: true));
+        support.Children.Add(Buttons(ButtonOf("View errors", ViewErrors),
+            ButtonOf("Configuration folder", () => { Directory.CreateDirectory(recovery.Folder); Open(recovery.Folder); }),
+            ButtonOf("Reset Vyperia preferences", ResetPreferences), ButtonOf("Reapply backed-up tweaks", ReinforceTweaks)));
+        support.Children.Add(Buttons(ButtonOf("Help and source", () => Open(UpdateCheck.ProjectUrl)),
+            ButtonOf("Report a bug or request a feature", () => Open(UpdateCheck.ProjectUrl + "/-/issues/new")),
+            ButtonOf("License", () => Open(UpdateCheck.ProjectUrl + "/-/blob/main/LICENSE"))));
+        Full(support);
+    }
+
+    private void ChooseAccent()
+    {
+        var c = ColorOf("Accent") is SolidColorBrush brush ? brush.Color : Colors.MediumPurple;
+        using var picker = new System.Windows.Forms.ColorDialog
+        { FullOpen = true, Color = System.Drawing.Color.FromArgb(c.R, c.G, c.B) };
+        if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            SavePreferences(p => p.CustomAccent = $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}");
+    }
+
+    private void ViewErrors()
+    {
+        var output = ReportBox("Vyperia error log", AppLog.Read());
+        output.Height = 380;
+        var dialog = new Window
+        {
+            Owner = this, Title = "Vyperia error log", Width = 700, Height = 450,
+            MinWidth = 450, MinHeight = 350, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = ColorOf("Panel"), Foreground = ColorOf("Ink"), FontFamily = FontFamily
+        };
+        output.Margin = new Thickness(14);
+        dialog.Content = output;
+        dialog.ShowDialog();
+    }
+
+    private void ResetPreferences()
+    {
+        if (!Confirm("Reset Vyperia preferences?", "This restores the app’s default appearance, tray, and update preferences and turns off Vyperia sign-in actions.",
+            Array.Empty<string>(), "Reset preferences", "settings")) return;
+        try
+        {
+            var defaults = new Preferences();
+            defaults.Save(prefPath);
+            SignIn.SetRegistered(false);
+            prefs = defaults;
+            ApplyAppearance();
+            SetNavMode();
+            LoadTray();
+            Render();
+            Status("Vyperia preferences reset");
+        }
+        catch (Exception error) { AppLog.Write("Reset preferences", error); Status(error.Message, "Danger"); }
+    }
+
+    private void ReinforceTweaks()
+    {
+        var items = Supported.Select(tweak => (Tweak: tweak, Backup: state.Journal.Get(tweak.Setting.Id)))
+            .Where(row => row.Backup is not null && row.Backup.Pending is null && row.Backup.Target.Equals(row.Tweak.Target)
+                && (!row.Tweak.Setting.NeedsAdmin || admin) && !IsStricterDiagnosticSetting(row.Tweak)
+                && state.Values.TryGetValue(row.Tweak.Setting.Id, out var now) && now.Equals(row.Backup.Before))
+            .ToArray();
+        if (items.Length == 0) { Status("No backed-up tweaks have returned to their original values."); return; }
+        if (!Confirm("Reapply backed-up tweaks?", "Apply the selected tweaks that Windows returned to their original values.",
+            items.Select(row => row.Tweak.Setting.Name), "Reapply tweaks", "sliders")) return;
+        _ = ChangeChecked(items.Select(row => (row.Tweak.Setting, row.Tweak.Target, (SavedValue?)row.Backup!.Before)).ToArray(),
+            "Reapplying tweaks…");
     }
 
     private void ShowSignInOptions()
@@ -294,7 +408,7 @@ public partial class MainWindow
         panel.Children.Add(PreferenceToggle("Run Vyperia at sign-in", registered, value =>
         {
             try { SignIn.SetRegistered(value); Status(value ? "Vyperia will launch at sign-in" : "Sign-in launch disabled"); }
-            catch (Exception err) { Status(err.Message, "Danger"); }
+            catch (Exception err) { AppLog.Write("Save preferences", err); Status(err.Message, "Danger"); }
             Render();
         }));
         var hidden = PreferenceToggle("Start in the tray", prefs.StartInTray, value => SavePreferences(p => p.StartInTray = value));
@@ -360,13 +474,14 @@ public partial class MainWindow
             var next = prefs.Copy();
             change(next);
             next.Save(prefPath);
-            bool changedTheme = prefs.Theme != next.Theme;
+            bool changedTheme = prefs.Theme != next.Theme || prefs.Light != next.Light || prefs.CustomAccent != next.CustomAccent;
             prefs = next;
-            if (changedTheme) ApplyAccent(prefs.Theme);
+            if (changedTheme) ApplyAppearance();
+            SetNavMode();
             LoadTray();
             Status("Settings saved");
         }
-        catch (Exception err) { Status(err.Message, "Danger"); }
+        catch (Exception err) { AppLog.Write("Save preferences", err); Status(err.Message, "Danger"); }
         Render();
     }
 
@@ -385,10 +500,13 @@ public partial class MainWindow
         try
         {
             latest = await UpdateCheck.Latest();
-            bool newer = latest is not null && UpdateCheck.ParseVersion(latest.Tag) is Version offered && offered > DesktopIntegration.Build;
+            var offered = UpdateCheck.ParseVersion(latest?.Tag);
+            bool newer = offered is not null && offered > DesktopIntegration.Build;
+            bool rebuilt = latest is not null && offered == DesktopIntegration.Build && await UpdateCheck.HasSameVersionRebuild(latest);
             updateStatus = latest is null ? "There are no published releases yet." : newer ?
-                $"{latest.Tag} is available. Open the release to download it." : $"You have the latest release ({latest.Tag}).";
-            if (newer && !show && tray is not null) tray.Notify(updateStatus);
+                $"{latest.Tag} is available. Open the release to download it." : rebuilt ?
+                $"A refreshed build of {latest.Tag} is available. Open the release to download it." : $"You have the latest release ({latest.Tag}).";
+            if ((newer || rebuilt) && !show && tray is not null) tray.Notify(updateStatus);
         }
         catch (Exception err)
         {

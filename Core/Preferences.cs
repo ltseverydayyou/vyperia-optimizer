@@ -9,6 +9,9 @@ namespace Vyperia.Optimizer;
 [DataContract]
 internal sealed class Preferences
 {
+    [DataMember] public bool Light { get; set; }
+    [DataMember] public string? CustomAccent { get; set; }
+    [DataMember] public bool CompactNavigation { get; set; }
     [DataMember] public string Theme { get; set; } = "Purple";
     [DataMember] public bool Tray { get; set; } = true;
     [DataMember] public bool CloseToTray { get; set; }

@@ -1,10 +1,16 @@
 # Vyperia Optimizer
 
-A free, open-source Windows app for reversible tweaks, app debloating, and power controls. All features are available without accounts, ads, subscriptions, or limits on active tweaks.
+Free, open-source optimizer apps for Windows and Android. Both are available without accounts, ads, or subscriptions.
 
-[Download the latest release](https://gitlab.com/ltseverydayyou/vyperia-optimizer/-/releases/permalink/latest)
+[Windows EXE](https://gitlab.com/ltseverydayyou/vyperia-optimizer/-/releases/permalink/latest/downloads/Vyperia-Optimizer.exe) · [Android APK](https://gitlab.com/ltseverydayyou/vyperia-optimizer/-/releases/permalink/latest/downloads/Vyperia-Optimizer.apk) · [Release notes](https://gitlab.com/ltseverydayyou/vyperia-optimizer/-/releases/permalink/latest)
 
-## Features
+## Android
+
+The Android app supports Android 8.0 and later. It offers optional Shizuku access for per-app graphics drivers, ANGLE on Vulkan, Game Mode, display refresh-rate limits, app freezing, and battery and network controls. It also shows app icons and storage use and previews large and duplicate files for cleanup. Recovery saves the previous app states and settings.
+
+[Android features and build instructions](android/README.md) · [Android optimization research](android/RESEARCH.md)
+
+## Windows features
 
 - **161 tweaks and six presets** for Windows, gaming, privacy, browsers, and File Explorer. Search by category or status, review changes, and restore original values from Recovery.
 - **150 debloat entries** covering optional Windows apps, promoted software, and manufacturer utilities. The current-user and installed-package views show local app icons. Review selected catalog apps before uninstalling. Use Reinstall to register a remaining package or open Microsoft Store.

@@ -1,6 +1,8 @@
 using Microsoft.Win32;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 
@@ -19,6 +21,7 @@ internal sealed class Preferences
     [DataMember] public bool StartInTray { get; set; } = true;
     [DataMember] public Guid SignInPlan { get; set; }
     [DataMember] public string SignInPreset { get; set; } = "";
+    [DataMember] public List<AppResolution> ResolutionProfiles { get; set; } = new();
 
     [OnDeserializing]
     private void Defaults(StreamingContext _)
@@ -28,6 +31,7 @@ internal sealed class Preferences
         AutoUpdate = true;
         StartInTray = true;
         SignInPreset = "";
+        ResolutionProfiles = new List<AppResolution>();
     }
 
     public Preferences Copy() => (Preferences)MemberwiseClone();
@@ -41,6 +45,8 @@ internal sealed class Preferences
             var saved = WindowsTools.ReadJson<Preferences>(stream);
             saved.Theme ??= "Purple";
             saved.SignInPreset ??= "";
+            saved.ResolutionProfiles = saved.ResolutionProfiles?.Where(row => row?.Path is string path && Catalog.IsGpuPath(path))
+                .ToList() ?? new List<AppResolution>();
             return saved;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SerializationException)

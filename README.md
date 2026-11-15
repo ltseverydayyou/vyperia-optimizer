@@ -12,11 +12,12 @@ The Android app supports Android 8.0 and later. It offers optional Shizuku acces
 
 ## Windows features
 
-- **161 tweaks and six presets** for Windows, gaming, privacy, browsers, and File Explorer. Search by category or status, review changes, and restore original values from Recovery.
+- **Windows tweaks and six presets** for gaming, privacy, browsers, and File Explorer. Includes the classic Windows 11 right-click menu, Explorer thumbnails and tooltips, and shortcut naming. Search the catalog and restore original values from Recovery.
 - **150 debloat entries** covering optional Windows apps, promoted software, and manufacturer utilities. The current-user and installed-package views show local app icons. Review selected catalog apps before uninstalling. Use Reinstall to register a remaining package or open Microsoft Store.
 - **Windows provisioning** controls for packages Windows preinstalls when new accounts are created.
 - **26 optional feature entries** using Windows servicing to disable or restore components where available.
 - **Power plans** for Balanced, Power Saver, High Performance, and Ultimate Performance where Windows exposes their templates. Edit screen and sleep timers, AC and battery power modes, and per-app GPU preferences.
+- **App resolution** for resizing running windows to exact pixels or a percentage of their display. Save per-executable profiles, generate Unity and Unreal launch options, and change or restore a running app’s CPU priority.
 - **Purple by default**, with dark and light appearance, preset or custom accents, and an optional compact sidebar.
 - **Tray icon** with a styled right-click menu for window controls, power plans, debloating, presets, updates, and Exit.
 - **Taskbar shortcuts** for opening Vyperia, reviewing the gaming preset, managing power, debloating, and checking for updates.
@@ -42,6 +43,14 @@ Preferences and original setting backups are stored in `%LOCALAPPDATA%\Vyperia\O
 Use the Power page to select an installed plan. If a standard plan is missing, choose a template and use **Add plan**. Windows may expose only Balanced on Modern Standby devices. The AC and battery power-mode controls are available when Windows supports them.
 
 Performance plans may increase heat and battery use. Timer values use minutes, with **0** meaning **Never**. Recovery saves original plan choices, timers, and power modes.
+
+### App resolution
+
+Open **Resolution** and select a running window or browse to a game’s executable. Enter pixels or a percentage, then use **Resize running window**. The page shows the resulting client size and can restore the original placement while the window is open. Games that resize their rendering buffers with their window can draw fewer pixels at a smaller size. The app controls its minimum size and any independent render settings.
+
+Choose **Unity** or **Unreal Engine** to generate the game’s window size and windowed-mode arguments. Unreal profiles can also request a render percentage and an FPS cap. Some games or launchers restrict these settings. Use **Copy launch arguments** when you normally start the game through a launcher.
+
+Find **Use the classic right-click menu** in Tweaks on Windows 11. Sign out and back in after applying or restoring it. Explorer behavior can vary with Windows updates.
 
 ### App downloads and cleanup
 
@@ -83,6 +92,11 @@ The MIT license notices are preserved in [Notices](Notices). Modified Inter font
 
 - [Settings reference](https://learn.microsoft.com/en-us/windows/apps/develop/settings/settings-windows-11)
 - [SystemParametersInfo](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow)
+- [Windows client size and DirectX back buffers](https://learn.microsoft.com/en-us/windows/win32/direct3darticles/dxgi-best-practices)
+- [Unity player launch options](https://docs.unity.com/en-us/engine/6000.0/manual/unity-editor/command-line-arguments/player)
+- [Unreal launch options](https://dev.epicgames.com/documentation/unreal-engine/command-line-arguments-in-unreal-engine)
+- [Unreal screen percentage](https://dev.epicgames.com/documentation/unreal-engine/scalability-reference-for-unreal-engine#resolutionscale)
+- [Classic right-click menu registry settings](https://pureinfotech.com/bring-back-classic-context-menu-windows-11/)
 - [Power plans](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options)
 - [Windows power mode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode)
 - [App package removal](https://learn.microsoft.com/en-us/powershell/module/appx/remove-appxpackage)

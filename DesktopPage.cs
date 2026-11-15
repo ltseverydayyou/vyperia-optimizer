@@ -142,6 +142,7 @@ public partial class MainWindow
         switch (action)
         {
             case "--power": Go(Power); break;
+            case "--resolution": Go(ResolutionPage); break;
             case "--debloat": Go(Apps); break;
             case "--cleaner": Go(CleanerPage); break;
             case "--hardware": Go(HardwarePage); break;
@@ -191,6 +192,7 @@ public partial class MainWindow
         Add(IsVisible && WindowState != WindowState.Minimized ? "Hide window" : "Open Vyperia", "home",
             () => { if (IsVisible && WindowState != WindowState.Minimized) Hide(); else ShowWindow(); });
         Add("Power plans", "bolt", () => HandleShellAction("--power"));
+        Add("App resolution", "layout", () => HandleShellAction("--resolution"));
         foreach (var plan in state.Plans.Where(plan => plan.Name.Equals("Balanced", StringComparison.OrdinalIgnoreCase) ||
             plan.Id == Catalog.HighPerformance || plan.Id == Catalog.VyperiaPerformance).Take(2))
         {

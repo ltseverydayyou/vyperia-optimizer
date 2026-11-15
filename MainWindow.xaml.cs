@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         VersionLabel.Text = "Vyperia Optimizer  ·  v" + DesktopIntegration.Version;
         foreach (var item in new[]
         {
-            (Overview, "home"), (Tweaks, "sliders"), (Apps, "box"), (Power, "bolt"),
+            (Overview, "home"), (Tweaks, "sliders"), (Apps, "box"), (Power, "bolt"), (ResolutionPage, "layout"),
             (Startup, "timer"), (DownloadsPage, "download"), (CleanerPage, "clean"),
             (FilePage, "lock"), (DiskPage, "disk"), (Network, "network"), (HostsPage, "network"),
             (RegistryPage, "shield"), (HardwarePage, "memory"), (IntegratorPage, "layout"),
@@ -91,6 +91,7 @@ public partial class MainWindow : Window
             if (section == HardwarePage) _ = ReadHardware();
             else if (section == DiskPage) _ = ReadDisk();
             else if (section == HostsPage && !hostsChanged) _ = LoadHosts();
+            else if (section == ResolutionPage) RefreshResolution();
             else _ = Refresh();
         };
         diskTimer.Tick += (_, _) =>
@@ -134,6 +135,7 @@ public partial class MainWindow : Window
         launchAction = DesktopIntegration.ActionFor(args);
         signInLaunch = launchAction == "--startup";
         if (launchAction == "--power") section = Power;
+        if (launchAction == "--resolution") section = ResolutionPage;
         if (launchAction == "--debloat") section = Apps;
         if (launchAction == "--cleaner") section = CleanerPage;
         if (launchAction == "--hardware") section = HardwarePage;
@@ -211,6 +213,7 @@ public partial class MainWindow : Window
             case Tweaks: ShowTweaks(); break;
             case Apps: ShowApps(); break;
             case Power: ShowPower(); break;
+            case ResolutionPage: ShowResolution(); break;
             case Startup: ShowStartup(); break;
             case Network: ShowNetwork(); break;
             case RecoveryPage: ShowRecovery(); break;

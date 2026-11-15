@@ -43,6 +43,7 @@ internal static class DesktopIntegration
         AddTask(list, "Open Vyperia Optimizer", "--show", "Open the main window");
         AddTask(list, "Review gaming preset", "--gaming", "Review changes for the gaming preset");
         AddTask(list, "Manage power plans", "--power", "Open Windows power plans and power modes");
+        AddTask(list, "App resolution", "--resolution", "Resize running windows or use saved game launch options");
         AddTask(list, "Debloat Windows", "--debloat", "Review optional apps and components");
         AddTask(list, "Open Cleaner", "--cleaner", "Preview files before removing them");
         AddTask(list, "Hardware report", "--hardware", "View and export system information");
@@ -61,7 +62,7 @@ internal static class DesktopIntegration
             Description = desc, WorkingDirectory = Path.GetDirectoryName(Executable)
         });
 
-    private static readonly string[] Actions = { "--show", "--power", "--debloat", "--gaming", "--cleaner", "--hardware", "--updates", "--startup" };
+    private static readonly string[] Actions = { "--show", "--power", "--resolution", "--debloat", "--gaming", "--cleaner", "--hardware", "--updates", "--startup" };
 
     internal static string ActionFor(string[] args) => Actions.FirstOrDefault(args.Contains) ?? "--show";
 

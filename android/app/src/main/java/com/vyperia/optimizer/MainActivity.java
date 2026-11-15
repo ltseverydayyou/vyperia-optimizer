@@ -484,7 +484,7 @@ public final class MainActivity extends Activity {
     }
     private String version() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
-        catch (PackageManager.NameNotFoundException e) { return "1.0.0"; }
+        catch (PackageManager.NameNotFoundException e) { return "1.0.1"; }
     }
     private void showOverview() {
         heading("Overview", AndroidTools.device() + "  ·  Android " + Build.VERSION.RELEASE);

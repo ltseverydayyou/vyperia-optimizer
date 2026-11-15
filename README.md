@@ -17,7 +17,7 @@ The Android app supports Android 8.0 and later. It offers optional Shizuku acces
 - **Windows provisioning** controls for packages Windows preinstalls when new accounts are created.
 - **26 optional feature entries** using Windows servicing to disable or restore components where available.
 - **Power plans** for Balanced, Power Saver, High Performance, and Ultimate Performance where Windows exposes their templates. Edit screen and sleep timers, AC and battery power modes, and per-app GPU preferences.
-- **App resolution** for resizing running windows to exact pixels or a percentage of their display. Save per-executable profiles, generate Unity and Unreal launch options, and change or restore a running app’s CPU priority.
+- **App resolution** for internal render scaling in compatible Unreal games and exact window sizing. Save per-executable profiles, generate Unity and Unreal launch options, and change or restore a running app’s CPU priority.
 - **Purple by default**, with dark and light appearance, preset or custom accents, and an optional compact sidebar.
 - **Tray icon** with a styled right-click menu for window controls, power plans, debloating, presets, updates, and Exit.
 - **Taskbar shortcuts** for opening Vyperia, reviewing the gaming preset, managing power, debloating, and checking for updates.
@@ -46,9 +46,11 @@ Performance plans may increase heat and battery use. Timer values use minutes, w
 
 ### App resolution
 
-Open **Resolution** and select a running window or browse to a game’s executable. Enter pixels or a percentage, then use **Resize running window**. The page shows the resulting client size and can restore the original placement while the window is open. Games that resize their rendering buffers with their window can draw fewer pixels at a smaller size. The app controls its minimum size and any independent render settings.
+Open **Resolution** and select a running window or browse to a game’s executable. In **Internal render resolution**, choose **Unreal Engine** and enter a render scale. For example, 50% requests about 960 × 540 for the 3D scene inside a 1920 × 1080 window. Use **Copy launch arguments** for a game launcher or **Copy console commands** for a game with an enabled console. Compatible games can also use an FPS cap and nearest-neighbor upscaling for a blockier image. Games can override the settings or clamp the requested scale.
 
-Choose **Unity** or **Unreal Engine** to generate the game’s window size and windowed-mode arguments. Unreal profiles can also request a render percentage and an FPS cap. Some games or launchers restrict these settings. Use **Copy launch arguments** when you normally start the game through a launcher.
+Roblox for Windows controls its own render resolution and exposes graphics quality levels. Unity games expose render scaling through each game's own graphics menu when the developer implements it.
+
+Choose **Window size** when you want to change the dimensions of a running window or generate window size arguments for Unity or Unreal. **Restore window** returns a resized window to its earlier placement during the session.
 
 Find **Use the classic right-click menu** in Tweaks on Windows 11. Sign out and back in after applying or restoring it. Explorer behavior can vary with Windows updates.
 
@@ -96,6 +98,8 @@ The MIT license notices are preserved in [Notices](Notices). Modified Inter font
 - [Unity player launch options](https://docs.unity.com/en-us/engine/6000.0/manual/unity-editor/command-line-arguments/player)
 - [Unreal launch options](https://dev.epicgames.com/documentation/unreal-engine/command-line-arguments-in-unreal-engine)
 - [Unreal screen percentage](https://dev.epicgames.com/documentation/unreal-engine/scalability-reference-for-unreal-engine#resolutionscale)
+- [Roblox graphics quality](https://en.help.roblox.com/hc/en-us/articles/203314310-Graphics-Quality)
+- [Roblox Fast Flag allowlist](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569)
 - [Classic right-click menu registry settings](https://pureinfotech.com/bring-back-classic-context-menu-windows-11/)
 - [Power plans](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options)
 - [Windows power mode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode)

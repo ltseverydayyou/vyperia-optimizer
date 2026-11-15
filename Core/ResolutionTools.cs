@@ -25,7 +25,10 @@ internal sealed class AppResolution
     [DataMember] public bool ForceWindowed { get; set; }
     [DataMember] public double? Render { get; set; }
     [DataMember] public int? Fps { get; set; }
+    [DataMember(EmitDefaultValue = false)] public bool Pixelated { get; set; }
     [DataMember] public string Arguments { get; set; } = "";
+
+    internal AppResolution Copy() => (AppResolution)MemberwiseClone();
 
     internal (int Width, int Height)? Size(int screenW, int screenH)
     {
@@ -36,7 +39,7 @@ internal sealed class AppResolution
             Math.Max(1, (int)Math.Round(screenH * Percent / 100, MidpointRounding.AwayFromZero)));
     }
 
-    internal string LaunchArgs(int screenW, int screenH)
+    internal string WindowArgs(int screenW, int screenH)
     {
         var options = new List<string>();
         var size = Engine == 0 ? null : Size(screenW, screenH);
@@ -49,13 +52,34 @@ internal sealed class AppResolution
         {
             if (size is { } pixels) options.Add(FormattableString.Invariant($"-ResX={pixels.Width} -ResY={pixels.Height}"));
             if (ForceWindowed) options.Add("-windowed");
-            var commands = new List<string>();
-            if (Render is double scale) commands.Add(FormattableString.Invariant($"r.ScreenPercentage {scale:0.####}"));
-            if (Fps is int cap) commands.Add(FormattableString.Invariant($"t.MaxFPS {cap}"));
-            if (commands.Count != 0) options.Add("-ExecCmds=\"" + string.Join(",", commands) + "\"");
         }
         if (!string.IsNullOrWhiteSpace(Arguments)) options.Add(Arguments.Trim());
         return string.Join(" ", options);
+    }
+
+    internal IReadOnlyList<string> RenderCommands()
+    {
+        if (Engine != 2 || ResolutionTools.IsRoblox(Path)) return Array.Empty<string>();
+        var commands = new List<string>();
+        if (Render is double scale)
+        {
+            commands.Add(FormattableString.Invariant($"r.ScreenPercentage {scale:0.################}"));
+            if (Pixelated && scale < 100)
+            {
+                commands.Add("r.AntiAliasingMethod 0");
+                commands.Add("r.PostProcessAAQuality 0");
+                commands.Add("r.TemporalAA.Upsampling 0");
+                commands.Add("r.Upscale.Quality 0");
+            }
+        }
+        if (Fps is int cap) commands.Add(FormattableString.Invariant($"t.MaxFPS {cap}"));
+        return commands;
+    }
+
+    internal string RenderArgs()
+    {
+        var commands = RenderCommands();
+        return commands.Count == 0 ? "" : "-ExecCmds=\"" + string.Join(",", commands) + "\"";
     }
 }
 
@@ -83,6 +107,9 @@ internal static class ResolutionTools
     private const int ThickFrame = 0x00040000;
     private const int RestoreWindow = 9;
     private const int MonitorDefaultNearest = 2;
+
+    internal static bool IsRoblox(string path) =>
+        string.Equals(Path.GetFileName(path), "RobloxPlayerBeta.exe", StringComparison.OrdinalIgnoreCase);
 
     internal static List<WindowChoice> Windows()
     {
@@ -134,6 +161,12 @@ internal static class ResolutionTools
     {
         Rect client = Client(win.Handle);
         return (client.Width, client.Height);
+    }
+
+    internal static (int Width, int Height)? CurrentClientSize(WindowChoice win)
+    {
+        if (!IsCurrent(win) || !TryClient(win.Handle, out Rect rect) || rect.Width < 1 || rect.Height < 1) return null;
+        return (rect.Width, rect.Height);
     }
 
     internal static Placement ReadPlacement(WindowChoice win)
@@ -230,9 +263,15 @@ internal static class ResolutionTools
 
     private static Rect Client(IntPtr hwnd)
     {
-        Require(GetClientRect(hwnd, out Rect rect));
-        MapWindowPoints(hwnd, IntPtr.Zero, ref rect, 2);
+        Require(TryClient(hwnd, out Rect rect));
         return rect;
+    }
+
+    private static bool TryClient(IntPtr hwnd, out Rect rect)
+    {
+        if (!GetClientRect(hwnd, out rect)) return false;
+        MapWindowPoints(hwnd, IntPtr.Zero, ref rect, 2);
+        return true;
     }
 
     private static MonInfo Monitor(IntPtr hwnd)

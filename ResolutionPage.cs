@@ -24,10 +24,11 @@ public partial class MainWindow
     private List<WindowChoice>? resList;
     private WindowChoice? resWindow;
     private AppResolution? resDraft;
+    private bool windowSizing;
 
     private void ShowResolution()
     {
-        Heading("App resolution", "Resize a running window or start a compatible game at a lower resolution.");
+        Heading("App resolution", "Adjust how many pixels a compatible game renders, or change a window's dimensions.");
         resList ??= ResolutionTools.Windows();
         var target = new StackPanel();
         target.Children.Add(Text("Choose an app", 17, bold: true));
@@ -60,10 +61,135 @@ public partial class MainWindow
             bar.Children.Add(labels);
             target.Children.Add(bar);
         }
-        else target.Children.Add(Body("Choose a running window for live changes, or open an executable to prepare its launch options."));
+        else target.Children.Add(Body("Select a running game or browse for its executable."));
         Full(target);
         if (resDraft is not AppResolution draft) return;
 
+        Page.Children.Add(Buttons(
+            ButtonOf("Internal render resolution", () => { windowSizing = false; Render(); }, windowSizing ? "ButtonBase" : "Primary"),
+            ButtonOf("Window size", () => { windowSizing = true; Render(); }, windowSizing ? "Primary" : "ButtonBase")));
+        if (windowSizing) ShowWindowSizing(draft);
+        else ShowRenderScale(draft);
+        ShowResolutionPerformance(draft);
+    }
+
+    private void ShowRenderScale(AppResolution draft)
+    {
+        var form = new StackPanel();
+        Full(form);
+        if (ResolutionTools.IsRoblox(draft.Path))
+        {
+            form.Children.Add(Text("Roblox render resolution", 17, bold: true));
+            form.Children.Add(Body("Roblox controls its own render resolution. Its Windows player offers graphics quality levels, with no custom resolution scale."));
+            form.Children.Add(Buttons(ButtonOf("Roblox graphics settings help",
+                () => Open("https://en.help.roblox.com/hc/en-us/articles/203314310-Graphics-Quality"))));
+            return;
+        }
+
+        form.Children.Add(Text("Render scale", 17, bold: true));
+        form.Children.Add(Body("Reduce the 3D render resolution and keep the game window at its current size."));
+        var engine = Picker(Engines, "Game engine", draft.Engine, 170);
+        form.Children.Add(ResolutionField("Game engine", engine));
+        var support = Body("");
+        support.Margin = new Thickness(0, 0, 0, 9);
+        form.Children.Add(support);
+        var unreal = new StackPanel();
+        form.Children.Add(unreal);
+        var scale = ResolutionInput("Render scale percentage", draft.Render?.ToString("0.################", CultureInfo.InvariantCulture) ?? "", 125);
+        var fps = ResolutionInput("FPS cap", draft.Fps?.ToString(CultureInfo.InvariantCulture) ?? "", 109);
+        var fields = new WrapPanel();
+        fields.Children.Add(ResolutionField("Render scale (%)", scale));
+        fields.Children.Add(ResolutionField("FPS cap", fps));
+        unreal.Children.Add(fields);
+        var pixelated = new CheckBox
+        {
+            Content = "Pixelated upscaling", IsChecked = draft.Pixelated, Margin = new Thickness(0, 0, 0, 8),
+            ToolTip = "Requests nearest-neighbor filtering and turns off anti-aliasing where the game supports it."
+        };
+        unreal.Children.Add(pixelated);
+        var preview = Body("");
+        preview.Margin = new Thickness(0, 0, 0, 8);
+        unreal.Children.Add(preview);
+        var cmd = Text("", 12.5, "Muted");
+        cmd.Margin = new Thickness(0, 0, 0, 9);
+        unreal.Children.Add(cmd);
+        var play = ButtonOf("Launch with render settings", () => TryResolution(() =>
+        {
+            var item = ReadDraft();
+            string args = item.RenderArgs();
+            if (args.Length == 0 || !Confirm("Launch " + Path.GetFileName(item.Path) + "?",
+                    admin ? "The game will receive these options and may inherit Vyperia's administrator access."
+                          : "The game will receive these render settings on launch.",
+                    new[] { args }, "Launch", "game")) return;
+            resDraft = item;
+            _ = Run(async () =>
+            {
+                await Task.Run(() => ResolutionTools.Launch(item.Path, args));
+                return "Game launched with the requested render settings";
+            }, "Launching game…");
+        }), "Primary");
+        var copy = ButtonOf("Copy launch arguments", () => TryResolution(() => CopyText(ReadDraft().RenderArgs(), "Launch arguments copied")));
+        var console = ButtonOf("Copy console commands", () => TryResolution(() =>
+            CopyText(string.Join(Environment.NewLine, ReadDraft().RenderCommands()), "Console commands copied")));
+        var save = ButtonOf("Save for this app", () => TryResolution(() => SaveResolution(ReadDraft())));
+        unreal.Children.Add(Buttons(play, copy, console));
+        form.Children.Add(Buttons(save, RemoveResolutionButton(draft)));
+        var client = resWindow is WindowChoice win ? ResolutionTools.CurrentClientSize(win) : null;
+
+        AppResolution ReadDraft()
+        {
+            var item = draft.Copy();
+            item.Engine = engine.SelectedIndex;
+            if (item.Engine == 2)
+            {
+                item.Render = string.IsNullOrWhiteSpace(scale.Text) ? null : ReadPercent(scale.Text, 200, "Render scale");
+                item.Fps = string.IsNullOrWhiteSpace(fps.Text) ? null : ReadWhole(fps.Text, 0, 1000, "FPS cap");
+                item.Pixelated = pixelated.IsChecked == true;
+            }
+            return item;
+        }
+
+        void Preview()
+        {
+            bool supported = engine.SelectedIndex == 2;
+            unreal.Visibility = supported ? Visibility.Visible : Visibility.Collapsed;
+            support.Text = supported
+                ? "Close the game before relaunching. Games can ignore launch arguments. Leave fields blank to use the game's settings. An FPS cap of 0 requests no cap."
+                : "Check the game's graphics settings for Render Scale or Resolution Scale. Vyperia can send internal render settings to compatible Unreal games.";
+            try
+            {
+                var item = ReadDraft();
+                if (supported && item.Render is double percent && client is { } size)
+                {
+                    var (width, height) = size;
+                    int rw = Math.Max(1, (int)Math.Round(width * percent / 100));
+                    int rh = Math.Max(1, (int)Math.Round(height * percent / 100));
+                    preview.Text = $"Estimated 3D render size {rw} × {rh}  ·  Window {width} × {height}";
+                }
+                else preview.Text = "";
+                resDraft = item;
+                cmd.Text = item.RenderArgs();
+                play.IsEnabled = copy.IsEnabled = console.IsEnabled = cmd.Text.Length != 0;
+                pixelated.IsEnabled = item.Render is > 0 and < 100;
+                save.IsEnabled = supported;
+            }
+            catch (ArgumentException error)
+            {
+                preview.Text = error.Message;
+                cmd.Text = "";
+                play.IsEnabled = copy.IsEnabled = console.IsEnabled = save.IsEnabled = false;
+            }
+        }
+
+        engine.SelectionChanged += (_, _) => Preview();
+        scale.TextChanged += (_, _) => Preview();
+        fps.TextChanged += (_, _) => Preview();
+        pixelated.Click += (_, _) => Preview();
+        Preview();
+    }
+
+    private void ShowWindowSizing(AppResolution draft)
+    {
         var form = new StackPanel();
         form.Children.Add(Text("Window size", 17, bold: true));
         var dim = ResolutionTools.DisplaySize(resWindow, new WindowInteropHelper(this).Handle);
@@ -85,12 +211,8 @@ public partial class MainWindow
         var readout = Body("");
         readout.Margin = new Thickness(0, 0, 0, 7);
         form.Children.Add(readout);
-        string currentSize = "";
-        if (resWindow is WindowChoice open && ResolutionTools.IsCurrent(open))
-        {
-            var size = ResolutionTools.ClientSize(open);
-            currentSize = $"  ·  Current {size.Width} × {size.Height}";
-        }
+        var client = resWindow is WindowChoice open ? ResolutionTools.CurrentClientSize(open) : null;
+        string currentSize = client is { } actual ? $"  ·  Current {actual.Width} × {actual.Height}" : "";
         var resize = ButtonOf("Resize running window", null, "Primary");
         var undo = ButtonOf("Restore window", RestoreResolutionWindow);
         undo.IsEnabled = resWindow is WindowChoice restore && placements.TryGetValue(restore.Handle, out var original) && original.Started == restore.Started;
@@ -99,22 +221,13 @@ public partial class MainWindow
 
         var launch = new StackPanel();
         launch.Children.Add(Text("Launch options", 17, bold: true));
-        var hint = Body("Unity and Unreal options are startup requests. Games can override them. Copy the arguments if the game needs its launcher.");
+        var hint = Body("Launch the selected app at a different window size. Unity and Unreal games may override these settings.");
         hint.Margin = new Thickness(0, 5, 0, 9);
         launch.Children.Add(hint);
         var engine = Picker(Engines, "Game engine", draft.Engine, 170);
         var windowed = new CheckBox { Content = "Request windowed mode", IsChecked = draft.ForceWindowed, Margin = new Thickness(0, 5, 0, 7) };
-        var render = ResolutionInput("Render scale percentage", draft.Render?.ToString("0.####", CultureInfo.InvariantCulture) ?? "", 125);
-        var fps = ResolutionInput("FPS cap", draft.Fps?.ToString(CultureInfo.InvariantCulture) ?? "", 109);
-        var unreal = new WrapPanel();
-        unreal.Children.Add(ResolutionField("Render scale (%)", render));
-        unreal.Children.Add(ResolutionField("FPS cap", fps));
-        var advanced = Body("Leave blank for the game's settings. An FPS cap of 0 means uncapped where supported.");
-        advanced.Margin = new Thickness(0, 0, 0, 8);
         launch.Children.Add(ResolutionField("Game engine", engine));
         launch.Children.Add(windowed);
-        launch.Children.Add(unreal);
-        launch.Children.Add(advanced);
         var args = ResolutionInput("Additional launch arguments", draft.Arguments, double.NaN, max: 4096);
         args.HorizontalAlignment = HorizontalAlignment.Stretch;
         launch.Children.Add(ResolutionField("Additional launch arguments", args));
@@ -126,7 +239,7 @@ public partial class MainWindow
             TryResolution(() =>
             {
                 var item = ReadDraft();
-                string options = item.LaunchArgs(dim.Width, dim.Height);
+                string options = item.WindowArgs(dim.Width, dim.Height);
                 if (options.Length == 0) return;
                 Clipboard.SetText(options);
                 Status("Launch arguments copied");
@@ -135,7 +248,7 @@ public partial class MainWindow
         var play = ButtonOf("Launch with profile", () => TryResolution(() =>
         {
             var item = ReadDraft();
-            string options = item.LaunchArgs(dim.Width, dim.Height);
+            string options = item.WindowArgs(dim.Width, dim.Height);
             if (!Confirm("Launch " + Path.GetFileName(item.Path) + "?", admin
                     ? "The app will receive these options and may inherit Vyperia's administrator access."
                     : "The app will receive these startup options.",
@@ -155,11 +268,69 @@ public partial class MainWindow
             }, "Launching app…");
         }), "Primary");
         var save = ButtonOf("Save for this app", () => TryResolution(() => SaveResolution(ReadDraft())));
-        var remove = ButtonOf("Remove saved profile", () => DeleteResolution(draft.Path), "Quiet");
-        remove.IsEnabled = saved.Any(row => SamePath(row.Path, draft.Path));
-        launch.Children.Add(Buttons(play, copy, save, remove));
+        launch.Children.Add(Buttons(play, copy, save, RemoveResolutionButton(draft)));
         Full(launch);
 
+        AppResolution ReadDraft()
+        {
+            var result = draft.Copy();
+            result.Sizing = sizing.SelectedIndex;
+            result.Center = center.IsChecked == true;
+            result.Engine = engine.SelectedIndex;
+            result.ForceWindowed = windowed.IsChecked == true;
+            result.Arguments = args.Text.Trim();
+            if (result.Sizing == 1)
+            {
+                result.Width = ReadWhole(width.Text, 1, 16384, "Width");
+                result.Height = ReadWhole(height.Text, 1, 16384, "Height");
+            }
+            if (result.Sizing == 2) result.Percent = ReadPercent(percent.Text, 100, "Window percentage");
+            return result;
+        }
+
+        void Preview()
+        {
+            wField.Visibility = hField.Visibility = sizing.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+            pField.Visibility = sizing.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+            windowed.Visibility = engine.SelectedIndex == 0 ? Visibility.Collapsed : Visibility.Visible;
+            try
+            {
+                var item = ReadDraft();
+                var size = item.Size(dim.Width, dim.Height);
+                string screen = $"{dim.Width} × {dim.Height} display" + currentSize;
+                readout.Text = size is { } value ? $"{value.Width} × {value.Height} requested  ·  {screen}" : screen;
+                string options = item.WindowArgs(dim.Width, dim.Height);
+                launchLine.Text = options;
+                resDraft = item;
+                copy.IsEnabled = options.Length > 0;
+                resize.IsEnabled = size.HasValue && resWindow is not null;
+                save.IsEnabled = play.IsEnabled = true;
+            }
+            catch (ArgumentException error)
+            {
+                readout.Text = error.Message;
+                launchLine.Text = "";
+                copy.IsEnabled = resize.IsEnabled = save.IsEnabled = play.IsEnabled = false;
+            }
+        }
+        sizing.SelectionChanged += (_, _) => Preview();
+        engine.SelectionChanged += (_, _) => Preview();
+        center.Click += (_, _) => Preview();
+        windowed.Click += (_, _) => Preview();
+        foreach (var input in new[] { width, height, percent, args }) input.TextChanged += (_, _) => Preview();
+        resize.Click += (_, _) => ResizeWindow(ReadDraft);
+        Preview();
+    }
+
+    private Button RemoveResolutionButton(AppResolution draft)
+    {
+        var button = ButtonOf("Remove saved profile", () => DeleteResolution(draft.Path), "Quiet");
+        button.IsEnabled = prefs.ResolutionProfiles.Any(row => SamePath(row.Path, draft.Path));
+        return button;
+    }
+
+    private void ShowResolutionPerformance(AppResolution draft)
+    {
         var extra = new StackPanel();
         extra.Children.Add(Text("App performance", 17, bold: true));
         extra.Children.Add(Body("Set CPU priority for the selected running process. Set its GPU preference for future launches."));
@@ -175,60 +346,6 @@ public partial class MainWindow
             savedCpu.Started == chosen.Started;
         extra.Children.Add(controls);
         Full(extra);
-
-        AppResolution ReadDraft()
-        {
-            var result = new AppResolution
-            {
-                Path = draft.Path, Sizing = sizing.SelectedIndex, Width = draft.Width, Height = draft.Height, Percent = draft.Percent,
-                Center = center.IsChecked == true, Engine = engine.SelectedIndex, ForceWindowed = windowed.IsChecked == true,
-                Arguments = args.Text.Trim()
-            };
-            if (result.Sizing == 1)
-            {
-                result.Width = ReadWhole(width.Text, 1, 16384, "Width");
-                result.Height = ReadWhole(height.Text, 1, 16384, "Height");
-            }
-            if (result.Sizing == 2) result.Percent = ReadPercent(percent.Text, 100, "Window percentage");
-            if (result.Engine == 2)
-            {
-                if (render.Text.Trim().Length > 0) result.Render = ReadPercent(render.Text, 200, "Render scale");
-                if (fps.Text.Trim().Length > 0) result.Fps = ReadWhole(fps.Text, 0, 1000, "FPS cap");
-            }
-            return result;
-        }
-
-        void Preview()
-        {
-            wField.Visibility = hField.Visibility = sizing.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
-            pField.Visibility = sizing.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
-            windowed.Visibility = engine.SelectedIndex == 0 ? Visibility.Collapsed : Visibility.Visible;
-            unreal.Visibility = advanced.Visibility = engine.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
-            try
-            {
-                var item = ReadDraft();
-                var size = item.Size(dim.Width, dim.Height);
-                string screen = $"{dim.Width} × {dim.Height} display" + currentSize;
-                readout.Text = size is { } value ? $"{value.Width} × {value.Height} requested  ·  {screen}" : screen;
-                string options = item.LaunchArgs(dim.Width, dim.Height);
-                launchLine.Text = options;
-                copy.IsEnabled = options.Length > 0;
-                resize.IsEnabled = size.HasValue && resWindow is not null;
-                save.IsEnabled = play.IsEnabled = true;
-            }
-            catch (ArgumentException error)
-            {
-                readout.Text = error.Message;
-                launchLine.Text = "";
-                copy.IsEnabled = resize.IsEnabled = save.IsEnabled = play.IsEnabled = false;
-            }
-        }
-        sizing.SelectionChanged += (_, _) => Preview();
-        engine.SelectionChanged += (_, _) => Preview();
-        windowed.Click += (_, _) => Preview();
-        foreach (var input in new[] { width, height, percent, render, fps, args }) input.TextChanged += (_, _) => Preview();
-        resize.Click += (_, _) => ResizeWindow(ReadDraft);
-        Preview();
     }
 
     private static ComboBox Picker(System.Collections.IEnumerable items, string name, int index, double width)

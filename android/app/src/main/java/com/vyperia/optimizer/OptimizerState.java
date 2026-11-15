@@ -103,9 +103,7 @@ final class OptimizerState {
         String current = read(shell, key);
         if (!equiv(current, expected)) throw new IllegalStateException("This setting changed. Refresh and try again.");
         if (equiv(current, desired)) return "";
-        Backup saved = backup(key);
-        if (saved != null && !saved.matches(current) && !equiv(saved.original, current))
-            throw new IllegalStateException("The value changed outside Vyperia. Review its backup in Recovery.");
+        Backup saved = checkedBackup(key, current);
         Backup staged = new Backup(key, label, saved == null ? current : saved.original, current, desired);
         save(staged);
         try {
@@ -120,6 +118,36 @@ final class OptimizerState {
             throw e;
         }
         return label;
+    }
+    boolean applyGame(IOptimizerShell shell, String pkg, String label, String mode, String original,
+                      GameTuning tuning, boolean activate) throws Exception {
+        String modeKey = DeviceOptions.GAME + pkg;
+        String tuneKey = DeviceOptions.CUSTOM + pkg;
+        if (!equiv(read(shell, modeKey), mode)) throw new IllegalStateException("Game Mode changed. Open the editor again.");
+        boolean switchMode = activate && !mode.equals("custom");
+        if (switchMode) checkedBackup(modeKey, mode);
+        String target = tuning.value();
+        boolean tuned = !apply(shell, tuneKey, label + " · Resolution and FPS", original, target).isEmpty();
+        if (!switchMode) return tuned;
+        try {
+            apply(shell, modeKey, label + " · Game Mode", mode, "custom");
+        } catch (Exception e) {
+            if (tuned) {
+                try { apply(shell, tuneKey, label + " · Resolution and FPS", target, original); }
+                catch (Exception undo) {
+                    e.addSuppressed(undo);
+                    throw new IllegalStateException("Custom Game Mode could not start. Review Resolution and FPS in Recovery.", e);
+                }
+            }
+            throw e;
+        }
+        return true;
+    }
+    private Backup checkedBackup(String key, String current) {
+        Backup saved = backup(key);
+        if (saved != null && !saved.matches(current) && !equiv(saved.original, current))
+            throw new IllegalStateException("The value changed outside Vyperia. Review its backup in Recovery.");
+        return saved;
     }
     void restore(IOptimizerShell shell, Backup backup) throws Exception {
         Backup currentBackup = backup(backup.key);

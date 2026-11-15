@@ -98,9 +98,13 @@ final class TweakTools {
             MainActivity.add(labels, actions, "OpenGL ES backend", () -> angle(app));
         if (Build.VERSION.SDK_INT >= 29 && (!info.optString("production").isEmpty() || !info.optString("developer").isEmpty()))
             MainActivity.add(labels, actions, "GPU driver preference", () -> driver(app));
-        if (isGame(app) && info.optBoolean("game"))
-            MainActivity.add(labels, actions, "Game Mode and FPS limits", () -> game(app));
+        if (isGame(app) && info.optBoolean("game")) {
+            MainActivity.add(labels, actions, "Game resolution and FPS", () -> game(app, true));
+            MainActivity.add(labels, actions, "Choose Game Mode", () -> game(app, false));
+        }
         if (labels.isEmpty()) { ui.tell(app.name, "Android exposes no graphics controls for this app on this phone."); return; }
+        android.content.Intent launch = ui.getPackageManager().getLaunchIntentForPackage(pkg);
+        if (isGame(app) && launch != null) MainActivity.add(labels, actions, "Restart game", () -> restartGame(app, launch));
         ui.choose(app.name, pkg + "\nReopen the game or app after changing its graphics settings.", labels, actions);
     }
 
@@ -140,44 +144,59 @@ final class TweakTools {
                 "Android may limit the installed vendor driver to eligible apps. This setting does not change the game’s graphics API.");
     }
 
-    private void game(OptimizerState.App app) {
+    private void game(OptimizerState.App app, boolean edit) {
+        if (!ui.needShell()) return;
         IOptimizerShell shell = ui.shell;
         String pkg = app.pkg();
-        ui.task("Reading Game Mode…", () -> new String[]{ui.state.read(shell, DeviceOptions.GAME + pkg), shell.gameModes(pkg),
-                ui.state.read(shell, DeviceOptions.CUSTOM + pkg)}, values -> {
+        ui.task("Reading Game Mode…", () -> {
+            String mode = ui.state.read(shell, DeviceOptions.GAME + pkg);
+            String modes = shell.gameModes(pkg);
+            boolean custom = Arrays.asList(modes.split(",")).contains("custom");
+            return new String[]{mode, modes, edit && custom ? ui.state.read(shell, DeviceOptions.CUSTOM + pkg) : null};
+        }, values -> {
+            if (edit) {
+                if (values[2] == null) ui.tell(app.name, "Android does not offer Custom Game Mode for this game.");
+                else customGame(app, values[0], values[2]);
+                return;
+            }
             String[] modes = values[1].split(",");
-            List<String> labels = new ArrayList<>();
-            List<Runnable> actions = new ArrayList<>();
-            MainActivity.add(labels, actions, "Choose Game Mode", () -> {
-                String[] display = new String[modes.length];
-                for (int i = 0; i < modes.length; i++) display[i] = DeviceOptions.title(modes[i]);
-                ui.singles(app.name + " · Game Mode", display, selected -> {
-                    String mode = modes[Arrays.asList(display).indexOf(selected)];
-                    apply(DeviceOptions.GAME + pkg, app.name + " · Game Mode", values[0], mode,
-                            "Mode availability is determined by the game and the phone. Reopen the game to check the result.");
-                });
+            String[] display = new String[modes.length];
+            for (int i = 0; i < modes.length; i++) display[i] = DeviceOptions.title(modes[i]);
+            ui.singles(app.name + " · " + DeviceOptions.title(values[0]) + " mode", display, selected -> {
+                String mode = modes[Arrays.asList(display).indexOf(selected)];
+                apply(DeviceOptions.GAME + pkg, app.name + " · Game Mode", values[0], mode,
+                        "Reopen the game to use the new mode.");
             });
-            if (Arrays.asList(modes).contains("custom"))
-                MainActivity.add(labels, actions, "Set FPS and resolution", () -> customGame(app, values[2]));
-            ui.choose(app.name + " · Game Mode", "Current: " + DeviceOptions.title(values[0]) +
-                    "\nCustom: " + DeviceOptions.description(DeviceOptions.CUSTOM + pkg, values[2]), labels, actions);
         });
     }
 
-    private void customGame(OptimizerState.App app, String previous) {
-        String[] fps = {"0", "30", "40", "45", "60", "72", "90", "120", "144", "165", "240"};
-        String[] limits = {"No FPS cap", "30 FPS", "40 FPS", "45 FPS", "60 FPS", "72 FPS", "90 FPS", "120 FPS",
-                "144 FPS", "165 FPS", "240 FPS"};
-        String[] scales = {"disable", "0.9", "0.85", "0.8", "0.75", "0.7", "0.65", "0.6", "0.55", "0.5",
-                "0.45", "0.4", "0.35", "0.3"};
-        String[] resolution = {"Full resolution", "90%", "85%", "80%", "75%", "70%", "65%", "60%", "55%", "50%",
-                "45%", "40%", "35%", "30%"};
-        String[] before = previous.split(",", -1);
-        twoChoices(app.name + " · Custom Game Mode", "FPS cap", limits, index(fps, before[0]),
-                "Render resolution", resolution, before.length == 2 ? index(scales, before[1]) : 0, (f, s) ->
-                        apply(DeviceOptions.CUSTOM + app.pkg(), app.name + " · Custom Game Mode", previous,
-                                fps[f] + "," + scales[s],
-                                "Select Custom as the Game Mode to use these limits. Lower resolution can improve frame pacing. An FPS cap cannot raise a game’s FPS."));
+    private void customGame(OptimizerState.App app, String mode, String previous) {
+        new GameEditor(ui, app.name, mode, GameTuning.parse(previous), (tuning, activate) -> {
+            String detail = tuning.summary();
+            if (!mode.equals("custom")) {
+                detail += activate ? "\n\nThis will also switch to Custom Game Mode."
+                        : "\n\nThe game will use these settings when you select Custom Game Mode.";
+            }
+            float factor = Float.parseFloat(tuning.percent());
+            if (factor < 10) detail += "\n\nThe game may be hard to read at this size.";
+            if (factor > 100) detail += "\n\nRendering above 100% can increase battery and graphics load.";
+            ui.confirm("Apply to " + app.name + "?", detail + "\n\nReopen the game to see the change. The old values are saved in Recovery.",
+                    "Apply", () -> {
+                IOptimizerShell shell = ui.shell;
+                ui.task("Applying game settings…", () -> ui.state.applyGame(shell, app.pkg(), app.name, mode, previous, tuning, activate),
+                        saved -> ui.announce(saved ? "Saved · " + app.name + " · " + tuning.summary() : "Already set"));
+            });
+        });
+    }
+
+    private void restartGame(OptimizerState.App app, android.content.Intent launch) {
+        if (!ui.needShell()) return;
+        ui.confirm("Restart " + app.name + "?", "Android will close the game and open it again. Your current session will end.",
+                "Restart", () -> {
+            IOptimizerShell shell = ui.shell;
+            ui.task("Restarting game…", () -> { MainActivity.require(shell.appAction(app.pkg(), "stop")); return launch; },
+                    intent -> ui.open(intent, null));
+        });
     }
 
     void appTools(OptimizerState.App app) {
@@ -265,10 +284,15 @@ final class TweakTools {
         ui.push(manual, ui.button("Battery Saver threshold · " + DeviceOptions.description(id, current), false,
                 () -> {
                     if (!ui.needShell()) return;
-                    String[] names = {"Off", "5%", "10%", "15%", "20%", "25%", "30%", "40%", "50%"};
-                    ui.singles("Battery Saver threshold", names, selected -> apply(id, "Battery Saver threshold", current,
-                            selected.equals("Off") ? "0" : selected.replace("%", ""),
-                            "On compatible Android builds, Battery Saver can turn on at the selected battery percentage."));
+                    String[] names = {"Off", "5%", "10%", "15%", "20%", "25%", "30%", "40%", "50%", "Custom percentage"};
+                    java.util.function.Consumer<String> set = value -> apply(id, "Battery Saver threshold", current, value,
+                            "On compatible Android builds, Battery Saver can turn on at the selected battery percentage.");
+                    ui.singles("Battery Saver threshold", names, selected -> {
+                        if (selected.equals("Custom percentage")) {
+                            ui.enterNumber("Battery Saver threshold", "Percentage (0 for off)", current.equals("null") ? "0" : current,
+                                    true, input -> Integer.toString(DeviceOptions.integer(input, 0, 100, "Enter a whole percentage from 0 to 100.")), set);
+                        } else set.accept(selected.equals("Off") ? "0" : selected.replace("%", ""));
+                    });
                 }));
         toggles(DeviceOptions.POWER);
         if (ui.connected() && ui.device.optBoolean("freezer")) {
@@ -448,7 +472,6 @@ final class TweakTools {
         spinner.setSelection(index);
         return spinner;
     }
-    private static int index(String[] keys, String value) { return Math.max(0, Arrays.asList(keys).indexOf(value)); }
     private static int valueIndex(String[] keys, String value) {
         for (int i = 0; i < keys.length; i++) if (OptimizerState.equiv(keys[i], value)) return i;
         return 0;

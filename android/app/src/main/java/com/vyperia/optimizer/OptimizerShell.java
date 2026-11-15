@@ -299,24 +299,44 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
             return "none";
         }
         String scale = match.group(1).trim();
-        if (scale.equals("-1") || scale.equals("-1.0") || scale.equals("0") || scale.equals("0.0")) scale = "disable";
-        if (!scale.equals("disable")) scale = Double.toString(Double.parseDouble(scale));
-        return match.group(2) + "," + scale;
+        float factor = Float.parseFloat(scale);
+        return match.group(2) + "," + (factor <= 0 ? GameTuning.FULL : GameTuning.factor(factor));
     }
 
-    private String customWrite(String pkg, String value) {
-        if (!Arrays.asList(queryModes(pkg)[1].split(",")).contains("custom")) return "Custom Game Mode is unavailable for this app.";
-        if (value.equals("none")) {
-            if (otherGameProfiles(pkg)) return "Android cannot clear only the custom profile without touching other game profiles.";
-            return error(run("/system/bin/cmd", "game", "reset", "--user", user, pkg));
-        }
-        if (customRead(pkg).equals("none") && otherGameProfiles(pkg))
+    private synchronized String customWrite(String pkg, String value) {
+        String[] modes = queryModes(pkg);
+        if (!Arrays.asList(modes[1].split(",")).contains("custom")) return "Custom Game Mode is unavailable for this app.";
+        String before = customRead(pkg);
+        boolean reset = GameTuning.NONE.equals(value);
+        if ((reset || GameTuning.NONE.equals(before)) && otherGameProfiles(pkg))
             return "This game already has other performance profiles. Android cannot safely create and later remove a separate custom profile here.";
-        String[] parts = value.split(",", -1);
-        if (parts.length != 2 || !parts[0].matches("[0-9]{1,3}") || Integer.parseInt(parts[0]) > 240
-                || !parts[1].equals("disable") && !DeviceOptions.number(parts[1], .3, 1))
-            return "Invalid custom FPS or resolution.";
-        return error(run("/system/bin/cmd", "game", "set", "--user", user, "--fps", parts[0], "--downscale", parts[1], pkg));
+        if (reset && GameTuning.NONE.equals(before)) return "";
+        GameTuning target = GameTuning.parse(value);
+        String problem = writeCustom(pkg, value);
+        try {
+            if (problem.isEmpty() && !OptimizerState.equiv(customRead(pkg), reset ? value : target.value()))
+                problem = "Android did not keep the requested resolution or FPS cap.";
+        } catch (RuntimeException e) {
+            if (problem.isEmpty()) problem = message(e);
+        }
+        if (!problem.isEmpty()) {
+            try {
+                if (!OptimizerState.equiv(customRead(pkg), before) && !writeCustom(pkg, before).isEmpty())
+                    problem += " Review this game in Recovery.";
+            } catch (RuntimeException e) { problem += " Review this game in Recovery."; }
+        }
+        String issue = "";
+        try {
+            if (!modes[0].equals(queryModes(pkg)[0])) issue = gameMode(pkg, modes[0]);
+        } catch (RuntimeException e) { issue = message(e); }
+        return problem.isEmpty() ? issue : issue.isEmpty() ? problem : problem + "\n" + issue;
+    }
+
+    private String writeCustom(String pkg, String value) {
+        if (GameTuning.NONE.equals(value)) return error(run("/system/bin/cmd", "game", "reset", "--user", user, pkg));
+        GameTuning tuning = GameTuning.parse(value);
+        return error(run("/system/bin/cmd", "game", "set", "--user", user,
+                "--fps", Integer.toString(tuning.fps), "--downscale", tuning.scale, pkg));
     }
 
     private boolean otherGameProfiles(String pkg) {

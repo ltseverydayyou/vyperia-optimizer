@@ -4,9 +4,9 @@ Vyperia Optimizer is a free Android app for debloating, cleanup, and performance
 
 [Download the signed APK](https://gitlab.com/ltseverydayyou/vyperia-optimizer/-/releases/permalink/latest/downloads/Vyperia-Optimizer.apk)
 
-- **Graphics and games** offer per-app native OpenGL ES or ANGLE on Vulkan, vendor or system driver preferences, and supported Game Modes. Custom Game Mode offers an FPS cap and render scaling. Reopen your game after changing its graphics options.
-- **Display** shows supported refresh rates and lets you adjust minimum and maximum limits. It also includes animation scales, screen timeout, font size, adaptive brightness, rotation, and supported input and appearance settings.
-- **Battery and network** cover Battery Saver and its threshold, Adaptive Battery, cached-app freezing, Private DNS, Data Saver, and radio scanning. Per-app tools include background activity, metered data, standby buckets, and battery exemptions.
+- **Graphics and games** offer per-app native OpenGL ES or ANGLE on Vulkan, vendor or system driver preferences, and supported Game Modes. Choose **Tweaks → Graphics → your game → Game resolution and FPS** to enter a percentage, a target size in pixels, or an FPS cap. Review the fullscreen estimate and optionally activate Custom Game Mode when applying it. Use **Restart game** to reopen a supported game.
+- **Display** shows supported refresh rates and lets you adjust minimum and maximum limits. It also includes custom animation multipliers and screen timeouts, font size, adaptive brightness, rotation, and supported input and appearance settings.
+- **Battery and network** cover Battery Saver and its custom threshold, Adaptive Battery, cached-app freezing, Private DNS, Data Saver, and radio scanning. Per-app tools include background activity, metered data, standby buckets, and battery exemptions.
 - **Apps** shows icons, game and debloat filters, batch freezing, and optional system-app removal for the current profile. The app tools also offer force stop, supported cache-only cleanup, and Android’s profile-guided compilation. Optional usage access shows app storage and adds a 30-day unused-app filter.
 - **Cleaner** previews files in Downloads, Screenshots, Movies, and DCIM. Scan all files, files at least 10 MB, or exact duplicates. The duplicate scan compares file content and keeps one copy. Vyperia checks that the reviewed files are still the same before deleting them.
 - **Overview and Settings** show storage, memory, battery, and thermal status where available. Choose a light or dark theme and accent, and check for new Android releases on GitLab.
@@ -17,6 +17,8 @@ Vyperia Optimizer is a free Android app for debloating, cleanup, and performance
 Start [Shizuku](https://shizuku.rikka.app/) and choose **Connect Shizuku** in Vyperia to apply system tweaks or manage apps. These tools work without root. Settings you change can persist across restarts. Shizuku may need to be started again after restarting the phone.
 
 ANGLE runs compatible OpenGL ES apps through Vulkan. A game that already uses Vulkan selects and controls its own renderer. Android and the phone vendor determine driver availability, supported display modes, and Game Mode behavior. A frame rate limit can reduce peak FPS or improve consistency depending on the game.
+
+The resolution field accepts a decimal percentage, including values below 30%, down to a size that rounds to at least one pixel in both dimensions. Pixel sizes are aspect-ratio-preserving bounds for the fullscreen estimate. The editor also accepts up to 200% on builds that support increasing resolution. Android or the game can limit the displayed effect. Recovery saves the previous custom settings and any mode switch made by the editor.
 
 Freezing keeps the app’s data and records its enabled state. Core packages, launchers, keyboards, active device admins, shared-UID apps, and most system apps are protected. Optional system-app removal uses the current Android profile. Its Recovery action registers the underlying system package, and restored data and updates depend on Android.
 

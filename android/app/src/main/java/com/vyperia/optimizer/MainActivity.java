@@ -174,7 +174,7 @@ public final class MainActivity extends Activity {
             duplicatesOnly = saved.getBoolean("duplicates");
         }
         shellArgs = new Shizuku.UserServiceArgs(new ComponentName(this, OptimizerShell.class))
-                .processNameSuffix("optimizer_shell").tag("optimizer").daemon(false).version(3);
+                .processNameSuffix("optimizer_shell").tag("optimizer").daemon(false).version(4);
         render(true);
         Shizuku.addBinderReceivedListenerSticky(received, main);
         Shizuku.addBinderDeadListener(dead, main);
@@ -240,6 +240,7 @@ public final class MainActivity extends Activity {
     }
     private static int color(String value) { return Color.parseColor(value); }
     int dp(float value) { return (int) (getResources().getDisplayMetrics().density * value + .5f); }
+    int accentColor() { return accent; }
     LinearLayout column() { LinearLayout v = new LinearLayout(this); v.setOrientation(LinearLayout.VERTICAL); return v; }
     private LinearLayout row() { LinearLayout v = new LinearLayout(this); v.setGravity(Gravity.CENTER_VERTICAL); return v; }
     TextView text(String value, int size, int color, boolean bold) {
@@ -991,20 +992,29 @@ public final class MainActivity extends Activity {
             String key = AndroidTools.ANIMATIONS[i], label = AndroidTools.ANIMATION_NAMES[i];
             gap(motion, 9);
             push(motion, button(label + "  ·  " + scale(animationStates[i]), false, () ->
-                    offerScales(label, value -> oneOption(key, label, animationStates[index], value))));
+                    offerScales(label, animationStates[index], value -> oneOption(key, label, animationStates[index], value))));
         }
         gap(motion, 9);
         push(motion, button("Set all three", true, () -> offerScales("Set animation speeds",
-                value -> animationPreset(animationStates, value))));
+                animationStates[0], value -> animationPreset(animationStates, value))));
 
         LinearLayout screen = card(body);
         String duration = state.read("screen_off_timeout");
         cardText(screen, "Screen timeout", timeoutLabel(duration));
         gap(screen, 9);
         push(screen, button("Change timeout", false, () -> {
-            String[] names = {"15 seconds", "30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes"};
+            if (!needShell()) return;
+            String[] names = {"15 seconds", "30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes", "Custom seconds"};
             String[] values = {"15000", "30000", "60000", "120000", "300000", "600000"};
             singles("Screen timeout", names, choice -> {
+                if (choice.equals("Custom seconds")) {
+                    String seconds = duration.matches("[0-9]{1,10}") ? Long.toString(Long.parseLong(duration) / 1000) : "60";
+                    enterNumber("Custom screen timeout", "Seconds", seconds, true,
+                            input -> Long.toString(1000L * DeviceOptions.integer(input, 1, Integer.MAX_VALUE / 1000,
+                                    "Enter a whole number from 1 to 2147483 seconds.")),
+                            value -> oneOption("screen_off_timeout", "Screen timeout", duration, value));
+                    return;
+                }
                 int index = java.util.Arrays.asList(names).indexOf(choice);
                 oneOption("screen_off_timeout", "Screen timeout", duration, values[index]);
             });
@@ -1025,10 +1035,20 @@ public final class MainActivity extends Activity {
             return seconds % 60 == 0 ? seconds / 60 + " min" : seconds + " sec";
         } catch (NumberFormatException e) { return "Android default"; }
     }
-    private void offerScales(String label, java.util.function.Consumer<String> change) {
+    private void offerScales(String label, String current, java.util.function.Consumer<String> change) {
         if (!needShell()) return;
-        singles(label, new String[]{"Off", "0.25×", "0.5×", "1×", "1.5×", "2×"},
-                pick -> change.accept(pick.equals("Off") ? "0" : pick.substring(0, pick.length() - 1)));
+        singles(label, new String[]{"Off", "0.25×", "0.5×", "1×", "1.5×", "2×", "Custom multiplier"}, pick -> {
+            if (!pick.equals("Custom multiplier")) {
+                change.accept(pick.equals("Off") ? "0" : pick.substring(0, pick.length() - 1));
+                return;
+            }
+            enterNumber(label, "Animation multiplier (0 to 20)", current.equals("null") ? "1" : current, false, input -> {
+                String error = "Enter a multiplier from 0 to 20.";
+                String number = DeviceOptions.plain(DeviceOptions.decimal(input, error));
+                if (!DeviceOptions.number(number, 0, 20)) throw new IllegalArgumentException(error);
+                return number;
+            }, change);
+        });
     }
     private void oneOption(String key, String label, String expected, String value) {
         if (!needShell()) return;
@@ -1155,7 +1175,7 @@ public final class MainActivity extends Activity {
         if (launch == null) url(fallback);
         else open(launch, null);
     }
-    private void open(Intent intent, String fallback) {
+    void open(Intent intent, String fallback) {
         try { startActivity(intent); }
         catch (ActivityNotFoundException | SecurityException e) {
             if (fallback != null) open(new Intent(fallback), null);
@@ -1180,6 +1200,26 @@ public final class MainActivity extends Activity {
     void singles(String title, String[] items, java.util.function.Consumer<String> act) {
         new AlertDialog.Builder(this).setTitle(title).setItems(items, (dialog, row) -> act.accept(items[row]))
                 .setNegativeButton("Cancel", null).show();
+    }
+    void enterNumber(String title, String label, String value, boolean whole,
+                     java.util.function.Function<String, String> parse, java.util.function.Consumer<String> change) {
+        LinearLayout form = column();
+        form.setPadding(dp(22), dp(10), dp(22), dp(4));
+        push(form, text(label, 13, muted, false));
+        gap(form, 8);
+        EditText field = searchField(label, label, value);
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | (whole ? 0 : android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL));
+        field.setSelectAllOnFocus(true);
+        push(form, field);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(form)
+                .setNegativeButton("Cancel", null).setPositiveButton("Review", null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String result;
+            try { result = parse.apply(field.getText().toString()); }
+            catch (IllegalArgumentException e) { field.setError(e.getMessage()); return; }
+            dialog.dismiss();
+            change.accept(result);
+        });
     }
     static void add(List<String> labels, List<Runnable> runs, String title, Runnable run) {
         labels.add(title); runs.add(run);

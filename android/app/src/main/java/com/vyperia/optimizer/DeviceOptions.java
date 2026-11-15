@@ -1,6 +1,7 @@
 package com.vyperia.optimizer;
 
 import android.os.Build;
+import java.math.BigDecimal;
 import java.net.IDN;
 import java.util.Arrays;
 import java.util.Locale;
@@ -82,6 +83,20 @@ final class DeviceOptions {
         double n = Double.parseDouble(value);
         return n >= min && n <= max;
     }
+    static BigDecimal decimal(String value, String message) {
+        String raw = value.trim().replace(',', '.');
+        if (!raw.matches("(?:[0-9]{1,10}(?:\\.[0-9]{0,12})?|\\.[0-9]{1,12})"))
+            throw new IllegalArgumentException(message);
+        return new BigDecimal(raw);
+    }
+    static String plain(BigDecimal number) { return number.stripTrailingZeros().toPlainString(); }
+    static int integer(String value, int min, int max, String message) {
+        String raw = value.trim();
+        if (!raw.matches("[0-9]{1,10}")) throw new IllegalArgumentException(message);
+        long number = Long.parseLong(raw);
+        if (number < min || number > max) throw new IllegalArgumentException(message);
+        return (int) number;
+    }
     static boolean oneOf(String value, String... values) { return Arrays.asList(values).contains(value); }
     static boolean available(Toggle option) { return Build.VERSION.SDK_INT >= option.sdk; }
     static String description(String key, String value) {
@@ -122,11 +137,9 @@ final class DeviceOptions {
         if (key.startsWith(EXEMPT)) return value.equals("system") ? "System exemption" : value.equals("1") ? "Unrestricted" : "Android-managed";
         if (key.startsWith(GAME)) return title(value);
         if (key.startsWith(CUSTOM)) {
-            if ("none".equals(value)) return "No custom limits";
-            String[] v = value.split(",", -1);
-            if (v.length != 2) return value;
-            return (v[0].equals("0") ? "No FPS cap" : v[0] + " FPS") + " · " +
-                    (v[1].equals("disable") ? "Full resolution" : Math.round(Double.parseDouble(v[1]) * 100) + "% resolution");
+            if (GameTuning.NONE.equals(value)) return "No custom limits";
+            try { return GameTuning.parse(value).summary(); }
+            catch (IllegalArgumentException e) { return value; }
         }
         if (key.startsWith(STANDBY)) {
             switch (value) {

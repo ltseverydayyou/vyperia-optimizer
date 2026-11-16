@@ -540,7 +540,7 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
         return msg.isEmpty() ? "Android returned exit code " + result.code + "." : msg;
     }
     private static Result run(String... cmd) { return runFor(10, cmd); }
-    private static Result runFor(int seconds, String... cmd) {
+    static Result runFor(int seconds, String... cmd) {
         java.lang.Process process = null;
         try {
             process = new ProcessBuilder(cmd).redirectErrorStream(true).start();
@@ -574,7 +574,7 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
         }
     }
 
-    private static final class Result {
+    static final class Result {
         final int code;
         final String text;
         Result(int code, String text) { this.code = code; this.text = text; }

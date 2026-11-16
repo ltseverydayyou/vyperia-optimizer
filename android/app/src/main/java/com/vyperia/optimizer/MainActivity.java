@@ -63,7 +63,8 @@ public final class MainActivity extends Activity {
     private static final String[] ICONS = {"home", "apps", "clean", "tune", "shield"};
     private static final String[] FILTERS = {"User", "System", "Disabled", "All", "Games", "Debloat", "Unused"};
     private static final int UNUSED = 6;
-    private static final String[] TOOLS = {"General", "Graphics", "Battery", "Network", "Display"};
+    private static final String[] TOOLS = {"General", "Graphics", "Battery", "Network", "Display", "Root"};
+    private static final int ROOT = 5;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Set<Cleaner.Entry> selected = new LinkedHashSet<>();
@@ -71,6 +72,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     OptimizerState state;
     private TweakTools tools;
+    private RootTools rootTools;
     IOptimizerShell shell;
     private Shizuku.UserServiceArgs shellArgs;
     private boolean binding, cacheOnly, busy, destroyed;
@@ -161,6 +163,7 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         state = new OptimizerState(getApplicationContext());
         tools = new TweakTools(this);
+        rootTools = new RootTools(this);
         if (saved != null) {
             page = saved.getInt("page");
             toolTab = saved.getInt("toolTab");
@@ -709,8 +712,10 @@ public final class MainActivity extends Activity {
                 if (app.info.enabled)
                     add(labels, actions, "Freeze app", () -> changeApp(app, info.enabled, "3", "Freeze"));
                 else add(labels, actions, "Enable app", () -> changeApp(app, info.enabled, "1", "Enable"));
-                if (cacheOnly) add(labels, actions, "Clear app cache", () -> clearCache(app, info.stats));
+                if (cacheOnly) add(labels, actions, "Clear app cache", () -> clearCache(app, info.stats, false));
             }
+            if (app.allowed && !(connected() && cacheOnly) && rootTools.cacheAvailable())
+                add(labels, actions, "Clear app cache with root", () -> clearCache(app, info.stats, true));
             if (!app.system() && app.allowed && !app.pkg().equals(getPackageName())) {
                 add(labels, actions, "Uninstall app", () -> open(new Intent(Intent.ACTION_DELETE, AndroidTools.packageUri(app.pkg())), null));
             }
@@ -724,13 +729,17 @@ public final class MainActivity extends Activity {
             choose(app.name, summary, labels, actions);
         });
     }
-    private void clearCache(OptimizerState.App app, StorageStats stats) {
+    private void clearCache(OptimizerState.App app, StorageStats stats, boolean useRoot) {
         String detail = stats == null ? "" : " Android reports " + AndroidTools.bytes(stats.getCacheBytes()) + " in cache.";
         confirm("Clear " + app.name + " cache?", "Android will remove temporary app files. The app may download them again." + detail,
                 "Clear cache", () -> {
             IOptimizerShell current = shell;
-            task("Clearing cache…", () -> { require(current.clearCache(app.pkg())); return app.name; },
-                    name -> announce(name + " cache cleared"));
+            task("Clearing cache…", () -> {
+                if (useRoot) rootTools.clearCache(app);
+                else if (current == null) throw new IllegalStateException("Reconnect Shizuku and try again.");
+                else require(current.clearCache(app.pkg()));
+                return app.name;
+            }, name -> announce(name + " cache cleared"));
         });
     }
     private void changeApp(OptimizerState.App app, String old, String newValue, String action) {
@@ -979,6 +988,7 @@ public final class MainActivity extends Activity {
         if (toolTab == 2) { tools.power(); return; }
         if (toolTab == 3) { tools.network(); return; }
         if (toolTab == 4) { tools.display(); return; }
+        if (toolTab == ROOT) { rootTools.show(); return; }
         LinearLayout access = card(body);
         cardText(access, connected() ? "Shizuku connected" : "Shizuku required",
                 "Vyperia saves the original value of each tweak in Recovery.");
@@ -1087,6 +1097,10 @@ public final class MainActivity extends Activity {
     }
     private void showRecovery() {
         heading("Recovery", "Restore the app state or system setting saved before Vyperia changed it.");
+        LinearLayout kernel = card(body);
+        cardText(kernel, "Kernel settings", "Each changed root control has a Restore button for the current boot.");
+        gap(kernel, 9);
+        push(kernel, button("Open root controls", false, () -> openTool(ROOT)));
         List<OptimizerState.Backup> rows;
         try { rows = state.backups(); }
         catch (RuntimeException e) { cardText(card(body), "Recovery is unavailable", readable(e)); return; }

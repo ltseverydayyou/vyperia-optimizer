@@ -11,7 +11,7 @@
     <Product>Vyperia Optimizer</Product>
     <Company>Vyperia</Company>
     <Description>Windows optimization and debloating</Description>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <ApplicationIcon>Assets\Vyperia.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>embedded</DebugType>

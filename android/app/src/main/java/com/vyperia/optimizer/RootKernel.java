@@ -13,18 +13,28 @@ final class RootKernel {
     private static final String CPU = "/sys/devices/system/cpu/cpufreq/";
     private static final String GPU = "/sys/class/kgsl/kgsl-3d0/";
     static final String GPU_CAP = GPU + "max_pwrlevel";
+    static final String GPU_FLOOR = GPU + "min_pwrlevel";
+    private static final String VM = "/proc/sys/vm/";
+    private static final String NET = "/proc/sys/net/ipv4/";
+    private static final String BAT = "/sys/class/power_supply/battery/";
+    private static final String FAN = "/sys/kernel/fan/";
+    private static final String TOUCH = "/proc/touchscreen/";
+    static final String CHARGE = "/sys/class/zte_power_supply/zte_battery/battery_charging_enabled";
     static final String SWAP = "/proc/sys/vm/swappiness";
     static final String CLUSTER = "/proc/sys/vm/page-cluster";
     private static final Pattern BOOT = Pattern.compile("[0-9a-fA-F-]{36}");
     private static final Pattern WORD = Pattern.compile("[a-zA-Z0-9_-]{1,48}");
     private static final Pattern POLICY = Pattern.compile(CPU + "(policy[0-9]+)/related_cpus");
-    private static final Pattern QUEUE = Pattern.compile("/sys/class/block/([a-z][a-z0-9-]{0,31})/queue/(scheduler|read_ahead_kb)");
+    private static final Pattern QUEUE = Pattern.compile("/sys/class/block/([a-z][a-z0-9-]{0,31})/queue/(scheduler|read_ahead_kb|nr_requests)");
     private static final Pattern ACTIVE = Pattern.compile("\\[([^\\[\\]]+)\\]");
     private static final String PROBE = """
             show() {
                 [ -r "$1" ] || return 0
                 value=$(cat "$1" 2>/dev/null) || return 0
                 printf '%s\\t%s\\n' "$1" "$value"
+                if [ -w "$1" ] && stat -c %A "$1" 2>/dev/null | grep -q w; then
+                    printf 'write:%s\\t1\\n' "$1"
+                fi
             }
             queues() {
                 local name="$1" depth="$2" dir leaf found=0
@@ -42,19 +52,45 @@ final class RootKernel {
                     dir="/sys/class/block/$(basename "$(dirname "$dir")")"
                 fi
                 show "$dir/queue/scheduler"
+                show "$dir/queue/nr_requests"
+                show "$dir/queue/read_ahead_kb"
             }
             printf 'boot\\t%s\\n' "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
+            printf 'model\\t%s\\n' "$(getprop ro.product.model)"
             for d in /sys/devices/system/cpu/cpufreq/policy*; do
                 [ -d "$d" ] || continue
-                for n in related_cpus scaling_governor scaling_available_governors scaling_cur_freq scaling_min_freq scaling_max_freq cpuinfo_max_freq scaling_available_frequencies; do
+                for n in related_cpus scaling_governor scaling_available_governors scaling_cur_freq scaling_min_freq scaling_max_freq cpuinfo_max_freq cpuinfo_min_freq scaling_available_frequencies; do
                     show "$d/$n"
                 done
             done
-            for n in gpu_model gpuclk temp gpu_busy_percentage num_pwrlevels gpu_available_frequencies max_pwrlevel min_pwrlevel; do
+            for n in gpu_model gpuclk temp gpu_busy_percentage num_pwrlevels gpu_available_frequencies max_pwrlevel min_pwrlevel idle_timer; do
                 show "/sys/class/kgsl/kgsl-3d0/$n"
             done
             for f in /proc/sys/vm/swappiness /proc/sys/vm/page-cluster /sys/block/zram0/disksize /sys/block/zram0/mm_stat /sys/block/zram0/comp_algorithm; do
                 show "$f"
+            done
+            for n in vfs_cache_pressure dirty_background_ratio dirty_ratio dirty_background_bytes dirty_bytes dirty_writeback_centisecs compaction_proactiveness; do
+                show "/proc/sys/vm/$n"
+            done
+            for n in tcp_congestion_control tcp_available_congestion_control tcp_slow_start_after_idle tcp_ecn; do
+                show "/proc/sys/net/ipv4/$n"
+            done
+            for n in capacity status health temp cycle_count charge_full charge_full_design current_now voltage_now charge_control_start_threshold charge_control_end_threshold; do
+                show "/sys/class/power_supply/battery/$n"
+            done
+            if [ "$(getprop ro.product.model)" = NX809J ]; then
+                for n in fan_enable fan_speed_level fan_speed_count; do show "/sys/kernel/fan/$n"; done
+                for n in tp_report_rate touch_high_perf_en follow_hand_level sensibility stability_level rotation_limit_level; do show "/proc/touchscreen/$n"; done
+                show /sys/class/zte_power_supply/zte_battery/battery_charging_enabled
+            fi
+            for d in /sys/class/thermal/thermal_zone*; do
+                t=$(cat "$d/type" 2>/dev/null)
+                case "$t" in cpu-[0-9]*|cpullc-*|gpuss-*|skin|battery)
+                    case "$t" in *trip*) continue;; esac
+                    v=$(cat "$d/temp" 2>/dev/null)
+                    printf 'temp:%s\\t%s\\n' "$t" "$v"
+                    ;;
+                esac
             done
             data=$(awk '$2=="/data" {print $1; exit}' /proc/mounts)
             case "$data" in
@@ -88,6 +124,11 @@ final class RootKernel {
         gpu(rows, groups);
         memory(rows, groups);
         storage(rows, groups);
+        network(rows, groups);
+        battery(rows, groups);
+        cooling(rows, groups);
+        touch(rows, groups);
+        for (Section group : groups) group.controls.removeIf(ctl -> !get(rows, "write:" + ctl.key).equals("1"));
         return new Snapshot(boot, get(rows, "cache").equals("1"), groups);
     }
 
@@ -119,6 +160,16 @@ final class RootKernel {
                 caps.putIfAbsent(Long.toString(cap), mhz(cap, 1000));
                 group.controls.add(new Control(dir + "scaling_max_freq", "Maximum clock", Long.toString(cap), caps, floor, max, ""));
             }
+            long min = number(get(rows, dir + "cpuinfo_min_freq"));
+            Map<String, String> floors = new LinkedHashMap<>();
+            for (String word : words(get(rows, dir + "scaling_available_frequencies"))) {
+                long value = number(word);
+                if (value >= min && value <= cap && value > 0) floors.put(word, mhz(value, 1000));
+            }
+            if (min > 0 && floor >= min && floor <= cap && floors.size() > 1) {
+                floors.putIfAbsent(Long.toString(floor), mhz(floor, 1000));
+                addChoices(group, dir + "scaling_min_freq", "Minimum clock", Long.toString(floor), floors);
+            }
             groups.add(group);
         }
     }
@@ -149,7 +200,17 @@ final class RootKernel {
                 prev = freq;
             }
             addChoices(group, GPU_CAP, "Maximum clock", Long.toString(ceiling), caps);
+            Map<String, String> floors = new LinkedHashMap<>();
+            if (!caps.isEmpty()) {
+                for (int i = (int) ceiling; i < steps.length; i++) {
+                    long freq = number(steps[i]);
+                    if (freq <= 0 || (i > 0 && freq >= number(steps[i-1]))) { floors.clear(); break; }
+                    floors.put(Integer.toString(i), mhz(freq, 1000000));
+                }
+                addChoices(group, GPU_FLOOR, "Minimum clock", Long.toString(floor), floors);
+            }
         }
+        numeric(group, GPU + "idle_timer", "GPU idle timeout", get(rows, GPU + "idle_timer"), 20, 500, " ms");
         groups.add(group);
     }
 
@@ -166,6 +227,17 @@ final class RootKernel {
         Section group = new Section("Memory and swap", info);
         numeric(group, SWAP, "Swappiness", get(rows, SWAP), 0, 200, "");
         numeric(group, CLUSTER, "Swap read-ahead", get(rows, CLUSTER), 0, 8, "");
+        numeric(group, VM + "vfs_cache_pressure", "Filesystem cache reclaim pressure", get(rows, VM + "vfs_cache_pressure"), 50, 200, "%");
+        numeric(group, VM + "compaction_proactiveness", "Memory compaction", get(rows, VM + "compaction_proactiveness"), 0, 50, "");
+        if (number(get(rows, VM + "dirty_bytes")) == 0 && number(get(rows, VM + "dirty_background_bytes")) == 0) {
+            long background = number(get(rows, VM + "dirty_background_ratio"));
+            long dirty = number(get(rows, VM + "dirty_ratio"));
+            if (background > 0 && dirty > background) {
+                numeric(group, VM + "dirty_background_ratio", "Background writeback threshold", Long.toString(background), 1, Math.min(30, dirty - 1), "%");
+                numeric(group, VM + "dirty_ratio", "Foreground writeback threshold", Long.toString(dirty), background + 1, 40, "%");
+            }
+        }
+        numeric(group, VM + "dirty_writeback_centisecs", "Writeback interval", get(rows, VM + "dirty_writeback_centisecs"), 100, 3000, " cs");
         if (size > 0 || !group.controls.isEmpty()) groups.add(group);
     }
 
@@ -178,9 +250,95 @@ final class RootKernel {
             String value = row.getValue();
             if (match.group(2).equals("scheduler"))
                 addChoices(group, row.getKey(), "I/O scheduler · " + dev, active(value), choices(value.replace("[", "").replace("]", "")));
+            else if (match.group(2).equals("nr_requests"))
+                numeric(group, row.getKey(), "I/O queue depth - " + dev, value, 16, 512, "");
             else numeric(group, row.getKey(), "File read-ahead · " + dev, value, 0, 4096, " KiB");
         }
         if (!group.controls.isEmpty()) groups.add(group);
+    }
+
+    private static void network(Map<String, String> rows, List<Section> groups) {
+        Section group = new Section("TCP networking", "Global kernel TCP parameters. Existing sockets may retain their previous settings.");
+        addChoices(group, NET + "tcp_congestion_control", "Congestion control",
+                get(rows, NET + "tcp_congestion_control"), choices(get(rows, NET + "tcp_available_congestion_control")));
+        addChoices(group, NET + "tcp_slow_start_after_idle", "Slow start after idle",
+                get(rows, NET + "tcp_slow_start_after_idle"), named("0", "Off", "1", "On"));
+        addChoices(group, NET + "tcp_ecn", "Explicit congestion notification",
+                get(rows, NET + "tcp_ecn"), named("0", "Off", "1", "Request and accept ECN", "2", "Accept incoming ECN"));
+        if (!group.controls.isEmpty()) groups.add(group);
+    }
+
+    private static void battery(Map<String, String> rows, List<Section> groups) {
+        String status = get(rows, BAT + "status");
+        if (status.isEmpty()) return;
+        String info = status + " | " + get(rows, BAT + "capacity") + "%";
+        long temp = number(get(rows, BAT + "temp"));
+        if (temp >= 0 && temp < 1000) info += " | " + temp / 10d + " C";
+        info += "\nHealth: " + get(rows, BAT + "health");
+        long cycles = number(get(rows, BAT + "cycle_count"));
+        if (cycles >= 0) info += " | Cycles: " + cycles;
+        long full = number(get(rows, BAT + "charge_full")), design = number(get(rows, BAT + "charge_full_design"));
+        if (full > 0 && design > 0) info += "\nReported full capacity: " + full / 1000 + " / " + design / 1000 + " mAh";
+        String current = get(rows, BAT + "current_now");
+        if (current.matches("-?[0-9]{1,12}")) info += "\nBattery current: " + Long.parseLong(current) / 1000 + " mA (driver sign)";
+        String start = get(rows, BAT + "charge_control_start_threshold"), end = get(rows, BAT + "charge_control_end_threshold");
+        if (!start.isEmpty() && !end.isEmpty()) info += "\nReported charge thresholds: " + start + "-" + end + "%";
+        if (get(rows, "model").equals("NX809J")) info += "\nUse the phone's native charging protection and separation settings for automatic charging limits.";
+        Section group = new Section("Battery and charging", info);
+        if (get(rows, "model").equals("NX809J"))
+            addChoices(group, CHARGE, "Battery charging permission", get(rows, CHARGE), named("1", "Enabled", "0", "Paused"));
+        else {
+            long min = number(start), max = number(end);
+            if (min >= 0 && max > min && max <= 100) {
+                numeric(group, BAT + "charge_control_start_threshold", "Resume charging below", start, 0, max - 1, "%");
+                numeric(group, BAT + "charge_control_end_threshold", "Stop charging at", end, min + 1, 100, "%");
+            }
+        }
+        groups.add(group);
+    }
+
+    private static void cooling(Map<String, String> rows, List<Section> groups) {
+        long cpu = -1, gpu = -1, skin = -1;
+        for (Map.Entry<String, String> row : rows.entrySet()) {
+            if (!row.getKey().startsWith("temp:")) continue;
+            long temp = number(row.getValue());
+            if (temp < 1000 || temp > 125000) continue;
+            String key = row.getKey();
+            if (key.startsWith("temp:cpu")) cpu = Math.max(cpu, temp);
+            else if (key.startsWith("temp:gpu")) gpu = Math.max(gpu, temp);
+            else if (key.equals("temp:skin")) skin = Math.max(skin, temp);
+        }
+        String info = "Thermal protections remain enabled.";
+        if (cpu >= 0) info += "\nCPU peak sensor: " + cpu / 1000d + " C";
+        if (gpu >= 0) info += "\nGPU peak sensor: " + gpu / 1000d + " C";
+        if (skin >= 0) info += "\nSkin sensor: " + skin / 1000d + " C";
+        Section group = new Section("Cooling", info);
+        if (get(rows, "model").equals("NX809J")) {
+            long level = number(get(rows, FAN + "fan_speed_level"));
+            String enabled = get(rows, FAN + "fan_enable");
+            group.info += "\nFan: " + (enabled.equals("1") ? "Enabled" : "Disabled") + " | Driver speed count: " + get(rows, FAN + "fan_speed_count");
+            if (enabled.equals("1") && level >= 1 && level <= 4)
+                addChoices(group, FAN + "fan_speed_level", "Fan level (when enabled)", Long.toString(level), named("1", "Level 1", "2", "Level 2", "3", "Level 3", "4", "Level 4"));
+        }
+        if (cpu >= 0 || gpu >= 0 || !group.controls.isEmpty()) groups.add(group);
+    }
+
+    private static void touch(Map<String, String> rows, List<Section> groups) {
+        if (!get(rows, "model").equals("NX809J")) return;
+        Section group = new Section("RedMagic touch tuning", "Vendor driver levels, not guaranteed Hz or sensitivity percentages. Game Space can replace these settings.");
+        addChoices(group, TOUCH + "tp_report_rate", "Touch report mode", get(rows, TOUCH + "tp_report_rate"), named("0", "Mode 0", "1", "Mode 1", "2", "Mode 2"));
+        addChoices(group, TOUCH + "touch_high_perf_en", "High performance touch", get(rows, TOUCH + "touch_high_perf_en"), named("0", "Off", "1", "On"));
+        String[] keys = {"follow_hand_level", "sensibility", "stability_level", "rotation_limit_level"};
+        String[] labels = {"Touch tracking", "Touch sensitivity", "Touch stability", "Rotation filtering"};
+        for (int i = 0; i < keys.length; i++)
+            addChoices(group, TOUCH + keys[i], labels[i], get(rows, TOUCH + keys[i]), named("1", "Level 1", "2", "Level 2", "3", "Level 3"));
+        if (!group.controls.isEmpty()) groups.add(group);
+    }
+
+    private static Map<String, String> named(String... values) {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (int i = 0; i < values.length; i += 2) map.put(values[i], values[i + 1]);
+        return map;
     }
 
     private static void addChoices(Section group, String key, String label, String value, Map<String, String> options) {
@@ -211,8 +369,14 @@ final class RootKernel {
     }
 
     private static boolean allowedKey(String key) {
-        return key.equals(SWAP) || key.equals(CLUSTER) || key.equals(GPU_CAP) || QUEUE.matcher(key).matches()
-                || key.matches(CPU + "policy[0-9]+/scaling_(governor|max_freq)");
+        return key.equals(SWAP) || key.equals(CLUSTER) || key.equals(GPU_CAP) || key.equals(GPU_FLOOR)
+                || key.equals(GPU + "idle_timer") || QUEUE.matcher(key).matches()
+                || key.matches(CPU + "policy[0-9]+/scaling_(governor|max_freq|min_freq)")
+                || key.matches(VM + "(vfs_cache_pressure|dirty_background_ratio|dirty_ratio|dirty_writeback_centisecs|compaction_proactiveness)")
+                || key.matches(NET + "(tcp_congestion_control|tcp_slow_start_after_idle|tcp_ecn)")
+                || key.matches(BAT + "charge_control_(start|end)_threshold")
+                || key.equals(FAN + "fan_speed_level") || key.equals(CHARGE)
+                || key.matches(TOUCH + "(tp_report_rate|touch_high_perf_en|follow_hand_level|sensibility|stability_level|rotation_limit_level)");
     }
 
     static void clearCache(String pkg, int user) {
@@ -301,7 +465,7 @@ final class RootKernel {
         String format(String text) {
             String option = options.get(text);
             if (option != null) return option;
-            if (key.endsWith("/scaling_max_freq") && number(text) > 0) return mhz(number(text), 1000);
+            if ((key.endsWith("/scaling_max_freq") || key.endsWith("/scaling_min_freq")) && number(text) > 0) return mhz(number(text), 1000);
             return text + unit;
         }
     }

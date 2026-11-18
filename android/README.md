@@ -23,6 +23,18 @@ When Shizuku cache cleanup is unavailable, **Apps → app → Clear app cache wi
 
 [CPU frequency policies](https://docs.kernel.org/admin-guide/pm/cpufreq.html) · [Swap settings](https://docs.kernel.org/admin-guide/sysctl/vm.html) · [Block I/O settings](https://docs.kernel.org/block/queue-sysfs.html)
 
+## Android 1.0.3 expanded tuning
+
+For games without a game category, choose **Tweaks - Graphics - Show all apps**, select the package, and use **App render resolution**. Android compatibility overrides offer 30-90% scaling and 100% default. Pin an app to the games list without changing its manifest. Reopen the app after applying. This is separate from Game Mode, which Android can refuse for unregistered games. The FPS cap is not fabricated for unsupported packages.
+
+The graphics menu also includes a presented-frame sample using SurfaceFlinger, with median and 95th-percentile frame intervals, speed compilation, and app background/battery settings. The sample is not an always-on FPS overlay. When the compositor does not expose recent timestamps, UI renderer statistics are explicitly distinguished from gameplay FPS.
+
+**Tweaks - Display** adds global logical resolution presets. **Tweaks - Root** discovers writable CPU policy, GPU, memory, I/O, TCP and cooling controls; RedMagic NX809J also exposes supported fan levels, touch driver modes and manual charging permission. Values are checked against available controls and read back after applying. Recovery retains previous settings. Root settings are session-specific; vendor services may override them. Rootless Shizuku users can use the Android-level controls where their OS allows them.
+
+No thermal protection is disabled. Unsupported charging thresholds on NX809J are read-only; manual charging pause is not bypass charging. ZRAM resize and compression changes are not performed on an active swap device.
+
+Run the local regression checks with `bash tools/test-optimizer.sh`. These exercise resolution presets, frame timestamp parsing and kernel capability validation without changing any system setting.
+
 ## Permissions and device support
 
 Start [Shizuku](https://shizuku.rikka.app/) and choose **Connect Shizuku** in Vyperia to apply system tweaks or manage apps. These tools work without root. Settings you change can persist across restarts. Shizuku may need to be started again after restarting the phone.

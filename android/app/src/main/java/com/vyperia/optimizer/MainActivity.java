@@ -177,7 +177,7 @@ public final class MainActivity extends Activity {
             duplicatesOnly = saved.getBoolean("duplicates");
         }
         shellArgs = new Shizuku.UserServiceArgs(new ComponentName(this, OptimizerShell.class))
-                .processNameSuffix("optimizer_shell").tag("optimizer").daemon(false).version(4);
+                .processNameSuffix("optimizer_shell").tag("optimizer").daemon(false).version(5);
         render(true);
         Shizuku.addBinderReceivedListenerSticky(received, main);
         Shizuku.addBinderDeadListener(dead, main);
@@ -203,6 +203,10 @@ public final class MainActivity extends Activity {
             if (page == 1) refreshApps();
             if (page == 3 && toolTab == 1 && apps == null) refreshApps(false);
         }
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (!busy && !destroyed && body != null) render(false);
     }
     @Override protected void onDestroy() {
         destroyed = true;
@@ -1163,10 +1167,10 @@ public final class MainActivity extends Activity {
         cardText(updates, "Updates", "Installed v" + version());
         gap(updates, 9);
         buttons(updates, "Check for update", () -> task("Checking GitLab…", AndroidTools::releaseTag, latest -> {
-            if (latest == null) announce("GitLab has no Android APK in the latest release.");
-            else if (AndroidTools.newer(latest, version())) confirm("Update v" + latest + " available",
-                    "Open GitLab to download the latest APK.", "Download APK", () -> url(AndroidTools.DOWNLOAD));
-            else announce("You have the latest Android release (v" + latest + ").");
+            if (latest == null) announce("GitLab has no published Android APK.");
+            else if (AndroidTools.newer(latest.version, version())) confirm("Update v" + latest.version + " available",
+                    "Open GitLab to download the latest APK.", "Download APK", () -> url(latest.download));
+            else announce("You have the latest Android release (v" + latest.version + ").");
         }), "Release notes", () -> url(AndroidTools.RELEASE));
         gap(updates, 8);
         push(updates, button("Source code on GitLab", false, () -> url(AndroidTools.PROJECT)));

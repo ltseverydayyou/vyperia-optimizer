@@ -502,12 +502,12 @@ public partial class MainWindow
         try
         {
             latest = await UpdateCheck.Latest();
-            var offered = UpdateCheck.ParseVersion(latest?.Tag);
+            var offered = UpdateCheck.ParseVersion(latest?.PlatformVersion);
             bool newer = offered is not null && offered > DesktopIntegration.Build;
             bool rebuilt = latest is not null && offered == DesktopIntegration.Build && await UpdateCheck.HasSameVersionRebuild(latest);
-            updateStatus = latest is null ? "There are no published releases yet." : newer ?
-                $"{latest.Tag} is available. Open the release to download it." : rebuilt ?
-                $"A refreshed build of {latest.Tag} is available. Open the release to download it." : $"You have the latest release ({latest.Tag}).";
+            updateStatus = latest is null ? "There are no published Windows releases yet." : newer ?
+                $"v{latest.PlatformVersion} is available. Open the release to download it." : rebuilt ?
+                $"A refreshed build of v{latest.PlatformVersion} is available. Open the release to download it." : $"You have the latest Windows release (v{latest.PlatformVersion}).";
             if ((newer || rebuilt) && !show && tray is not null) tray.Notify(updateStatus);
         }
         catch (Exception err)

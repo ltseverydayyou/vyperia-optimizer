@@ -116,6 +116,10 @@ final class RootTools {
         if (!restore && target.equals(ctl.value)) return;
         String title = (restore ? "Restore " : "Apply ") + ctl.label;
         String info = ctl.format(ctl.value) + " → " + ctl.format(target);
+        if (ctl.key.equals(RootKernel.CHARGE)) info += "\nPausing battery charging is not bypass charging. Restore before charging; the OEM can override this value.";
+        if (ctl.key.equals(RootKernel.GPU_FLOOR) || ctl.key.endsWith("/scaling_min_freq")) info += "\nHigher minimum clocks can increase heat and battery drain. Thermal protection remains enabled.";
+        if (ctl.key.contains("/fan_speed_level")) info += "\nGame Space can override the fan level. Keep automatic thermal management active.";
+        if (ctl.key.contains("/tcp_")) info += "\nApplies system-wide and may affect new connections.";
         if (ctl.key.equals(RootKernel.CLUSTER)) info += "\n0 reads one page at a time. Each increment doubles the read-ahead window.";
         if (ctl.key.endsWith("/scaling_governor") && target.equals("performance")) info += "\nPerformance can increase power use and temperature.";
         String boot = snap.boot;

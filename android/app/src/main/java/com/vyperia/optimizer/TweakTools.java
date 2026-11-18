@@ -76,7 +76,7 @@ final class TweakTools {
         String query = ui.graphicsQuery.trim().toLowerCase(Locale.ROOT);
         int count = 0;
         for (OptimizerState.App app : ui.apps) {
-            if (!app.allowed || !app.info.enabled || ui.onlyGames && !isGame(app)
+            if (!app.allowed || !app.info.enabled || ui.onlyGames && !isGame(app) && !pinned(app)
                     || !(app.name + " " + app.pkg()).toLowerCase(Locale.ROOT).contains(query)) continue;
             if (++count > 15) break;
             ui.push(results, ui.button(app.name, false, () -> graphicsApp(app)));
@@ -87,6 +87,10 @@ final class TweakTools {
     }
 
     static boolean isGame(OptimizerState.App app) { return app.info.category == ApplicationInfo.CATEGORY_GAME; }
+
+    private boolean pinned(OptimizerState.App app) {
+        return ui.getSharedPreferences("graphics-pins", 0).getBoolean(app.pkg(), false);
+    }
 
     void graphicsApp(OptimizerState.App app) {
         if (!ui.needShell()) return;
@@ -102,10 +106,56 @@ final class TweakTools {
             MainActivity.add(labels, actions, "Game resolution and FPS", () -> game(app, true));
             MainActivity.add(labels, actions, "Choose Game Mode", () -> game(app, false));
         }
-        if (labels.isEmpty()) { ui.tell(app.name, "Android exposes no graphics controls for this app on this phone."); return; }
+        if (info.optBoolean("compatScale") && !isGame(app))
+            MainActivity.add(labels, actions, "App render resolution", () -> compatResolution(app));
+        if (!isGame(app)) MainActivity.add(labels, actions, pinned(app) ? "Remove from games list" : "Add to games list", () -> {
+            ui.getSharedPreferences("graphics-pins", 0).edit().putBoolean(pkg, !pinned(app)).apply();
+            ui.render(false);
+            ui.announce("Games list updated");
+        });
+        MainActivity.add(labels, actions, "Background activity", () -> pickRemote(DeviceOptions.BACK + pkg,
+                app.name + " - Background activity", new String[]{"Android default", "Restrict", "Allow"},
+                new String[]{"default", "ignore", "allow"}, "Restriction can delay notifications and sync."));
+        MainActivity.add(labels, actions, "Battery optimization", () -> batteryExemption(app));
+        MainActivity.add(labels, actions, "Compile for speed", () -> action(app, "compile-speed", "Compile for speed",
+                "Compile application code for speed. May use additional storage and take time."));
         android.content.Intent launch = ui.getPackageManager().getLaunchIntentForPackage(pkg);
-        if (isGame(app) && launch != null) MainActivity.add(labels, actions, "Restart game", () -> restartGame(app, launch));
-        ui.choose(app.name, pkg + "\nReopen the game or app after changing its graphics settings.", labels, actions);
+        if (launch != null) {
+            MainActivity.add(labels, actions, "Measure FPS and frame times", () -> frameStats(app, launch));
+            MainActivity.add(labels, actions, "Restart app", () -> restartGame(app, launch));
+        }
+        String note = isGame(app) ? "" : "\nNot registered as a game: Android Game Mode and its FPS cap are unavailable. Compatibility scaling is independent.";
+        ui.choose(app.name, pkg + note + "\nReopen the app after changing graphics settings.", labels, actions);
+    }
+
+    private void frameStats(OptimizerState.App app, android.content.Intent launch) {
+        ui.confirm("Sample " + app.name + "?", "The app will open. Use it normally for 8 seconds, then return to Vyperia to see the latest compositor frame timings. Menu screens may produce different results from gameplay.", "Start sample", () -> {
+            IOptimizerShell shell = ui.shell;
+            ui.open(launch, null);
+            ui.task("Sampling frame times...", () -> {
+                Thread.sleep(8000);
+                return shell.readOption(DeviceOptions.FRAME + app.pkg());
+            }, result -> ui.tell(app.name + " - Frame sample", result));
+        });
+    }
+
+    private void compatResolution(OptimizerState.App app) {
+        String key = DeviceOptions.COMPAT + app.pkg();
+        ui.task("Reading app resolution...", () -> ui.state.read(ui.shell, key), previous -> {
+            List<String> labels = new ArrayList<>();
+            List<Runnable> actions = new ArrayList<>();
+            for (int percent = 100; percent >= 30; percent -= percent == 100 ? 10 : 5) {
+                String target;
+                try { target = CompatScale.target(previous, percent); }
+                catch (IllegalArgumentException e) { continue; }
+                String label = percent == 100 ? "100% - Android default" : percent + "%";
+                MainActivity.add(labels, actions, label + (target.equals(previous) ? " - Current" : ""),
+                        () -> apply(key, app.name + " - App render resolution", previous, target,
+                                "Android compatibility scaling changes the app buffer size, not the display resolution. Applying or restoring may close the app. Reopen it afterward."));
+            }
+            ui.choose(app.name + " - " + CompatScale.describe(previous),
+                    "Choose an Android-supported scaling preset. Game Mode FPS limits are unavailable for unregistered games.", labels, actions);
+        });
     }
 
     private void angle(OptimizerState.App app) {
@@ -230,6 +280,10 @@ final class TweakTools {
                     });
                 }));
         if (app.info.enabled) {
+            MainActivity.add(labels, actions, "Compile for speed", () -> action(app, "compile-speed", "Compile for speed",
+                    "Compile code for faster execution. Uses extra storage."));
+            MainActivity.add(labels, actions, "Reset compiled code", () -> action(app, "compile-reset", "Reset compiled code",
+                    "Reset Android compilation artifacts to their installation state. App data is not deleted."));
             MainActivity.add(labels, actions, "Force stop", () -> action(app, "stop", "Force stop",
                     "Android stops the app and its background work until you use it again."));
             MainActivity.add(labels, actions, "Compile app profile", () -> action(app, "compile", "Compile profile",
@@ -377,6 +431,30 @@ final class TweakTools {
             if (Build.VERSION.SDK_INT >= 30 && rates.size() > 1) ui.push(card, ui.button("Set refresh rate limits", true, () -> refreshRates(rates)));
             ui.gap(card, 6);
             ui.push(card, ui.button("Android display settings", false, () -> ui.settings(Settings.ACTION_DISPLAY_SETTINGS)));
+        }
+        if (ui.connected() && ui.device.optBoolean("displaySize") && panel != null) {
+            LinearLayout resolution = ui.card(ui.body);
+            ui.cardText(resolution, "System render resolution", "Lower the logical display resolution across the phone. Unlike per-app scaling, this affects the entire interface.");
+            ui.gap(resolution, 8);
+            ui.push(resolution, ui.button("Choose display resolution", false, () -> {
+                IOptimizerShell shell = ui.shell;
+                ui.task("Reading display resolution...", () -> new String[]{
+                        shell.readOption("display-native-size"), ui.state.read(shell, DeviceOptions.DISPLAY_SIZE)}, sizes -> {
+                    String physical = sizes[0], previous = sizes[1];
+                    List<String> labels = new ArrayList<>();
+                    List<Runnable> actions = new ArrayList<>();
+                    for (int percent : new int[]{100,90,80,70,60,50}) {
+                        String target;
+                        try { target = DisplayOverride.preset(physical, percent); }
+                        catch (IllegalArgumentException e) { continue; }
+                        String name = percent + "% - " + (target.equals(DisplayOverride.DEFAULT) ? physical : target);
+                        MainActivity.add(labels, actions, name + (target.equals(previous) ? " - Current" : ""),
+                                () -> apply(DeviceOptions.DISPLAY_SIZE, "System render resolution", previous, target,
+                                        "This changes the entire display. Restore from Recovery to return to the previous resolution."));
+                    }
+                    ui.choose("System render resolution", "Current: " + DeviceOptions.description(DeviceOptions.DISPLAY_SIZE, previous), labels, actions);
+                });
+            }));
         }
         LinearLayout fonts = ui.card(ui.body);
         String prior = ui.state.read("font_scale");

@@ -9,11 +9,14 @@ import java.util.regex.Pattern;
 
 final class DeviceOptions {
     static final String DNS = "private_dns";
+    static final String DISPLAY_SIZE = "display-size";
+    static final String FRAME = "frame-stats:";
     static final String RATE = "display_rates";
     static final String DATA_SAVER = "data_saver";
     static final String ANGLE = "angle:";
     static final String DRIVER = "driver:";
     static final String GAME = "game:";
+    static final String COMPAT = "compat-scale:";
     static final String CUSTOM = "game-custom:";
     static final String BACK = "background:";
     static final String METERED = "metered:";
@@ -63,9 +66,9 @@ final class DeviceOptions {
         return null;
     }
     static boolean remote(String id) {
-        return id.equals(RATE) || id.equals(DNS) || id.equals(DATA_SAVER) || id.equals("cached_apps_freezer")
+        return id.equals(DISPLAY_SIZE) || id.equals(RATE) || id.equals(DNS) || id.equals(DATA_SAVER) || id.equals("cached_apps_freezer")
                 || id.startsWith(ANGLE) || id.startsWith(DRIVER) || id.startsWith(GAME) || id.startsWith(CUSTOM)
-                || id.startsWith(BACK) || id.startsWith(METERED) || id.startsWith(EXEMPT)
+                || id.startsWith(COMPAT) || id.startsWith(BACK) || id.startsWith(METERED) || id.startsWith(EXEMPT)
                 || id.startsWith(STANDBY) || id.startsWith(REMOVAL);
     }
     static String title(String raw) {
@@ -135,6 +138,8 @@ final class DeviceOptions {
             return value.equals("allow") ? "Allow with Data Saver" : "Android default";
         }
         if (key.startsWith(EXEMPT)) return value.equals("system") ? "System exemption" : value.equals("1") ? "Unrestricted" : "Android-managed";
+        if (key.equals(DISPLAY_SIZE)) return value.equals(DisplayOverride.DEFAULT) ? "Native display resolution" : value + " px";
+        if (key.startsWith(COMPAT)) return CompatScale.describe(value);
         if (key.startsWith(GAME)) return title(value);
         if (key.startsWith(CUSTOM)) {
             if (GameTuning.NONE.equals(value)) return "No custom limits";

@@ -86,6 +86,8 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
                     .put("production", production).put("developer", developer)
                     .put("allDrivers", get("global", "updatable_driver_all_apps"))
                     .put("forceAngle", get("global", "angle_gl_driver_all_angle").equals("1"))
+                    .put("displaySize", DisplayOverride.available())
+                    .put("compatScale", Build.VERSION.SDK_INT >= 31 && CompatScale.available())
                     .put("game", Build.VERSION.SDK_INT >= 31 && run("/system/bin/cmd", "game", "help").text.contains("list-modes"))
                     .put("dataSaver", run("/system/bin/cmd", "netpolicy", "help").text.contains("set restrict-background"))
                     .put("blur", blur.contains("supported on device: true"))
@@ -107,6 +109,8 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
             switch (action) {
                 case "stop": return error(run("/system/bin/am", "force-stop", "--user", user, pkg));
                 case "compile": return error(runFor(60, "/system/bin/cmd", "package", "compile", "-m", "speed-profile", pkg));
+                case "compile-speed": return error(runFor(90, "/system/bin/cmd", "package", "compile", "-m", "speed", pkg));
+                case "compile-reset": return error(runFor(60, "/system/bin/cmd", "package", "compile", "--reset", pkg));
                 default: return "Unsupported app action.";
             }
         } catch (RuntimeException e) { return message(e); }
@@ -114,6 +118,8 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
 
     @Override public String readOption(String id) {
         requireApp();
+        if (id.equals(DeviceOptions.DISPLAY_SIZE)) return DisplayOverride.read()[1];
+        if (id.equals("display-native-size")) return DisplayOverride.read()[0];
         if (id.equals(DeviceOptions.DNS)) return pair("global", DeviceOptions.DNS_KEYS);
         if (id.equals(DeviceOptions.RATE)) return pair("system", DeviceOptions.RATE_KEYS);
         if (id.equals(DeviceOptions.DATA_SAVER)) return dataSaver();
@@ -121,10 +127,12 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
         String pkg = packageFrom(id);
         if (id.startsWith(DeviceOptions.REMOVAL)) return installedState(pkg);
         ApplicationInfo app = checkPackage(pkg, false);
+        if (id.startsWith(DeviceOptions.FRAME)) return FrameStats.read(pkg);
         if (id.startsWith(DeviceOptions.ANGLE)) return angleRead(pkg);
         if (id.startsWith(DeviceOptions.DRIVER)) return driverRead(pkg);
         if (id.startsWith(DeviceOptions.GAME)) return queryModes(pkg)[0];
         if (id.startsWith(DeviceOptions.CUSTOM)) return customRead(pkg);
+        if (id.startsWith(DeviceOptions.COMPAT)) return CompatScale.read(pkg);
         if (id.startsWith(DeviceOptions.BACK)) return background(pkg);
         if (id.startsWith(DeviceOptions.METERED)) return meteredPolicy(app);
         if (id.startsWith(DeviceOptions.EXEMPT)) return exemption(pkg);
@@ -167,6 +175,7 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
                     return "Android does not support that freezer setting.";
                 return put("global", id, value);
             }
+            if (id.equals(DeviceOptions.DISPLAY_SIZE)) return DisplayOverride.write(value);
             if (id.equals(DeviceOptions.DNS)) return dns(value);
             if (id.equals(DeviceOptions.RATE)) return rates(value);
             if (id.equals(DeviceOptions.DATA_SAVER)) {
@@ -181,6 +190,7 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
             if (id.startsWith(DeviceOptions.DRIVER)) return driverWrite(app, value);
             if (id.startsWith(DeviceOptions.GAME)) return gameMode(pkg, value);
             if (id.startsWith(DeviceOptions.CUSTOM)) return customWrite(pkg, value);
+            if (id.startsWith(DeviceOptions.COMPAT)) return CompatScale.write(pkg, value);
             if (id.startsWith(DeviceOptions.BACK)) return setBackground(pkg, value);
             if (id.startsWith(DeviceOptions.METERED)) return setMeteredPolicy(app, value);
             if (id.startsWith(DeviceOptions.EXEMPT)) return setExemption(pkg, value);

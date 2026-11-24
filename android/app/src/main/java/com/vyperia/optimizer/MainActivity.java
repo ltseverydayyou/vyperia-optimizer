@@ -6,9 +6,7 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.usage.StorageStats;
 import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Intent;
-import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -26,7 +24,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.StatFs;
@@ -54,17 +51,19 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONObject;
-import rikka.shizuku.Shizuku;
 
 public final class MainActivity extends Activity {
-    private static final int PERMISSION = 301;
     private static final int LEGACY_STORAGE = 302;
     private static final String[] TABS = {"Overview", "Apps", "Cleaner", "Tweaks", "Recovery"};
     private static final String[] ICONS = {"home", "apps", "clean", "tune", "shield"};
     private static final String[] FILTERS = {"User", "System", "Disabled", "All", "Games", "Debloat", "Unused"};
     private static final int UNUSED = 6;
-    private static final String[] TOOLS = {"General", "Graphics", "Battery", "Network", "Display", "Root"};
+    private static final String[] TOOLS = {"General", "Graphics", "Battery", "Network", "Display", "Root", "Developer", "Android"};
+    private static final int[][] TOOL_ROWS = {{0, 1, 2, 3}, {4, 6, 7, 5}};
     private static final int ROOT = 5;
+    private static final int DEVELOPER = 6;
+    private static final int ANDROID = 7;
+    private static final int CORNER = 5;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Set<Cleaner.Entry> selected = new LinkedHashSet<>();
@@ -73,10 +72,13 @@ public final class MainActivity extends Activity {
     OptimizerState state;
     private TweakTools tools;
     private RootTools rootTools;
+    private SystemTools systemTools;
+    private ShizukuAccess access;
+    private ShizukuDownloads downloads;
+    private Appearance appearance;
     IOptimizerShell shell;
-    private Shizuku.UserServiceArgs shellArgs;
-    private boolean binding, cacheOnly, busy, destroyed;
-    private int page, filter, appOffset, fileOffset, toolTab;
+    private boolean cacheOnly, busy, destroyed;
+    private int page, lastPage, filter, appOffset, fileOffset, toolTab;
     String graphicsQuery = "";
     boolean onlyGames = true;
     JSONObject device = new JSONObject();
@@ -98,74 +100,21 @@ public final class MainActivity extends Activity {
     private int bg, panel, raised, line, accent, accentInk, accentSoft;
     private boolean light;
 
-    private final Shizuku.OnBinderReceivedListener received = () -> {
-        if (!destroyed) updateConnectionStatus();
-    };
-    private final Shizuku.OnBinderDeadListener dead = () -> {
-        shell = null;
-        binding = false;
-        cacheOnly = false;
-        device = new JSONObject();
-        if (!destroyed) { updateConnectionStatus(); if (!busy) render(false); }
-    };
-    private final Shizuku.OnRequestPermissionResultListener permission = (request, granted) -> {
-        if (request != PERMISSION || destroyed) return;
-        if (granted == PackageManager.PERMISSION_GRANTED) bindShell();
-        else announce("Shizuku permission was declined.");
-    };
-    private final ServiceConnection connection = new ServiceConnection() {
-        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
-            if (destroyed) return;
-            binding = false;
-            shell = IOptimizerShell.Stub.asInterface(binder);
-            main.removeCallbacks(bindTimeout);
-            IOptimizerShell current = shell;
-            task("Checking Shizuku access…", () -> {
-                boolean cache = current.cacheAvailable();
-                JSONObject details;
-                try { details = new JSONObject(current.deviceInfo()); }
-                catch (Exception e) { details = new JSONObject(); }
-                return new ConnectionInfo(cache, details);
-            }, result -> {
-                if (shell == current) {
-                    cacheOnly = result.cache;
-                    device = result.details;
-                    render(false);
-                    announce(cacheOnly ? "Shizuku connected · cache-only cleanup available" : "Shizuku connected");
-                    if (page == 3 && toolTab == 1 && apps == null) refreshApps(false);
-                }
-            });
-        }
-        @Override public void onServiceDisconnected(ComponentName name) {
-            if (destroyed) return;
-            shell = null;
-            binding = false;
-            cacheOnly = false;
-            device = new JSONObject();
-            updateConnectionStatus();
-            if (!busy) render(false);
-        }
-    };
-    private final Runnable bindTimeout = () -> {
-        if (binding && !destroyed) {
-            binding = false;
-            try { Shizuku.unbindUserService(shellArgs, connection, true); }
-            catch (RuntimeException ignored) { }
-            render(false);
-            announce("Shizuku did not connect. Check that it is running and try again.");
-        }
-    };
 
     @Override public void onCreate(Bundle saved) {
         prefs = getSharedPreferences("options", MODE_PRIVATE);
         palette();
-        setTheme(light ? R.style.OptimizerLight : R.style.OptimizerDark);
+        setTheme(appearance.light ? R.style.OptimizerLight : R.style.OptimizerDark);
         super.onCreate(saved);
         state = new OptimizerState(getApplicationContext());
         tools = new TweakTools(this);
         rootTools = new RootTools(this);
+        systemTools = new SystemTools(this);
+        access = new ShizukuAccess(this, main, prefs, this::accessChanged, this::openShizuku, this::announce);
+        downloads = new ShizukuDownloads(this);
         if (saved != null) {
             page = saved.getInt("page");
+            lastPage = saved.getInt("lastPage");
             toolTab = saved.getInt("toolTab");
             graphicsQuery = saved.getString("graphicsQuery", "");
             onlyGames = saved.getBoolean("onlyGames", true);
@@ -176,15 +125,12 @@ public final class MainActivity extends Activity {
             largeOnly = saved.getBoolean("large");
             duplicatesOnly = saved.getBoolean("duplicates");
         }
-        shellArgs = new Shizuku.UserServiceArgs(new ComponentName(this, OptimizerShell.class))
-                .processNameSuffix("optimizer_shell").tag("optimizer").daemon(false).version(5);
         render(true);
-        Shizuku.addBinderReceivedListenerSticky(received, main);
-        Shizuku.addBinderDeadListener(dead, main);
-        Shizuku.addRequestPermissionResultListener(permission, main);
+        access.start();
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         out.putInt("page", page);
+        out.putInt("lastPage", lastPage);
         out.putInt("toolTab", toolTab);
         out.putString("graphicsQuery", graphicsQuery);
         out.putBoolean("onlyGames", onlyGames);
@@ -198,11 +144,18 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        access.resume();
         if (!busy && !destroyed && body != null) {
             if (page == 0 || page == 2 || page == 3 || page == 5) render(false);
             if (page == 1) refreshApps();
-            if (page == 3 && toolTab == 1 && apps == null) refreshApps(false);
+            else loadTool();
         }
+        downloads.resume();
+    }
+
+    @Override protected void onStop() {
+        access.stop();
+        super.onStop();
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration config) {
         super.onConfigurationChanged(config);
@@ -210,42 +163,26 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         destroyed = true;
-        Shizuku.removeBinderReceivedListener(received);
-        Shizuku.removeBinderDeadListener(dead);
-        Shizuku.removeRequestPermissionResultListener(permission);
+        access.close();
+        downloads.close();
         main.removeCallbacksAndMessages(null);
-        if (shell != null || binding) {
-            try { Shizuku.unbindUserService(shellArgs, connection, true); } catch (RuntimeException ignored) { }
-        }
         worker.shutdown();
         super.onDestroy();
     }
-    private static final class ConnectionInfo {
-        final boolean cache;
-        final JSONObject details;
-        ConnectionInfo(boolean cache, JSONObject details) { this.cache = cache; this.details = details; }
-    }
+
     private void palette() {
-        light = prefs.getBoolean("light", false);
-        bg = color(light ? "#F7F3FD" : "#100D19");
-        panel = color(light ? "#FFFFFF" : "#1B1629");
-        raised = color(light ? "#F2EAFB" : "#241C37");
-        text = color(light ? "#211333" : "#F5F0FC");
-        muted = color(light ? "#5C4D72" : "#C2B6D3");
-        line = color(light ? "#E4DBF1" : "#332747");
-        String choice = prefs.getString("accent", "Purple");
-        String[] shades;
-        switch (choice) {
-            case "Mint": shades = new String[]{"#9CE6CF", "#1B6955", "#183B33", "#D6F3E7"}; break;
-            case "Blue": shades = new String[]{"#A8CBFF", "#174E9C", "#1E3352", "#E3EEFF"}; break;
-            case "Rose": shades = new String[]{"#F9ABCF", "#943562", "#49243C", "#FBE2EF"}; break;
-            default: shades = new String[]{"#C2ABFF", "#633CB3", "#392752", "#EEE3FF"};
-        }
-        accent = color(shades[light ? 1 : 0]);
-        accentSoft = color(shades[light ? 3 : 2]);
-        accentInk = light ? Color.WHITE : color("#201130");
+        appearance = Appearance.load(prefs);
+        light = appearance.light;
+        bg = appearance.theme.bg;
+        panel = appearance.panel;
+        raised = appearance.raised;
+        text = appearance.text;
+        muted = appearance.muted;
+        line = appearance.line;
+        accent = appearance.accent;
+        accentInk = appearance.accentInk;
+        accentSoft = appearance.accentSoft;
     }
-    private static int color(String value) { return Color.parseColor(value); }
     int dp(float value) { return (int) (getResources().getDisplayMetrics().density * value + .5f); }
     int accentColor() { return accent; }
     LinearLayout column() { LinearLayout v = new LinearLayout(this); v.setOrientation(LinearLayout.VERTICAL); return v; }
@@ -278,8 +215,8 @@ public final class MainActivity extends Activity {
         TextView view = text(label, 13, primary ? accentInk : text, true);
         view.setGravity(Gravity.CENTER);
         view.setPadding(dp(11), dp(9), dp(11), dp(9));
-        view.setMinHeight(dp(44));
-        view.setBackground(touch(primary ? accent : raised, 9, primary ? 0 : line));
+        view.setMinHeight(dp(48));
+        view.setBackground(touch(primary ? appearance.theme.accent : raised, CORNER, primary ? 0 : line));
         view.setOnClickListener(v -> { if (!busy) action.run(); });
         view.setFocusable(true);
         return view;
@@ -293,10 +230,10 @@ public final class MainActivity extends Activity {
     }
     LinearLayout card(LinearLayout parent) {
         LinearLayout card = column();
-        card.setPadding(dp(15), dp(15), dp(15), dp(15));
-        card.setBackground(fill(panel, 14, line));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackground(fill(panel, CORNER, line));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(11);
+        lp.bottomMargin = dp(12);
         parent.addView(card, lp);
         return card;
     }
@@ -311,30 +248,65 @@ public final class MainActivity extends Activity {
         search.setText(value);
         search.setPadding(dp(13), dp(8), dp(13), dp(8));
         search.setMinHeight(dp(46));
-        search.setBackground(fill(panel, 9, line));
+        search.setBackground(fill(panel, CORNER, line));
         return search;
     }
     private void heading(String title, String desc) {
-        push(body, text(title, 31, text, true));
-        gap(body, 6);
-        push(body, text(desc, 14, muted, false));
-        gap(body, 20);
-    }
-    void cardText(LinearLayout card, String title, String desc) {
-        push(card, text(title, 17, text, true));
-        if (desc != null && !desc.isEmpty()) { gap(card, 6); push(card, text(desc, 13, muted, false)); }
+        TextView heading = text(title, 32, text, true);
+        heading.setLetterSpacing(-.025f);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        push(body, heading);
+        if (desc != null && !desc.isEmpty()) {
+            gap(body, 5);
+            push(body, text(desc, 14, muted, false));
+        }
+        gap(body, 19);
     }
 
+    void cardText(LinearLayout card, String title, String desc) {
+        push(card, text(title, 17, text, true));
+        if (desc != null && !desc.isEmpty()) {
+            gap(card, 5);
+            push(card, text(desc, 13, muted, false));
+        }
+    }
+
+    void control(LinearLayout parent, String title, String desc, String value, Runnable action) {
+        LinearLayout item = row();
+        item.setPadding(dp(11), dp(10), dp(9), dp(10));
+        item.setMinimumHeight(dp(48));
+        item.setBackground(touch(raised, CORNER, line));
+        LinearLayout labels = column();
+        push(labels, text(title, 14, text, true));
+        if (desc != null && !desc.isEmpty()) {
+            gap(labels, 4);
+            push(labels, text(desc, 12, muted, false));
+        }
+        weight(item, labels);
+        if (value != null) {
+            space(item);
+            TextView current = text(value, 12, Appearance.legible(accent, raised), true);
+            current.setMaxWidth(dp(94));
+            current.setGravity(Gravity.END);
+            item.addView(current);
+        }
+        space(item);
+        item.addView(new Icon("right", muted), new LinearLayout.LayoutParams(dp(15), dp(18)));
+        item.setContentDescription(title + (value == null ? "" : ", " + value) + (desc == null ? "" : ". " + desc));
+        item.setFocusable(true);
+        item.setOnClickListener(v -> { if (!busy) action.run(); });
+        push(parent, item);
+    }
     void render(boolean reset) {
         if (destroyed) return;
         int y = reset || scroll == null ? 0 : scroll.getScrollY();
+        downloads.detach();
         root = column();
         root.setBackgroundColor(bg);
         bar = null;
-        getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController controls = getWindow().getInsetsController();
+            WindowInsetsController controls = getWindow().getDecorView().getWindowInsetsController();
             if (controls != null) {
                 int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                 controls.setSystemBarsAppearance(light ? flags : 0, flags);
@@ -356,39 +328,42 @@ public final class MainActivity extends Activity {
         root.requestFocus();
 
         LinearLayout top = row();
-        top.setPadding(dp(19), dp(12), dp(17), dp(9));
-        ImageView app = new ImageView(this);
-        app.setImageResource(R.drawable.ic_vyperia);
-        top.addView(app, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        top.setPadding(dp(18), dp(8), dp(18), dp(8));
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.ic_vyperia);
+        mark.setBackground(fill(getColor(R.color.vyperia_icon_background), CORNER, 0));
+        top.addView(mark, new LinearLayout.LayoutParams(dp(38), dp(38)));
         space(top);
-        LinearLayout brand = column();
-        push(brand, text("Vyperia Optimizer", 16, text, true));
-        gap(brand, 3);
-        push(brand, text("Android  ·  v" + version(), 11, muted, false));
+        TextView brand = text("Vyperia Optimizer", 16, text, true);
+        brand.setLetterSpacing(.005f);
         weight(top, brand);
-        Icon settings = new Icon("settings", accent);
-        settings.setBackground(touch(raised, 9, line));
-        settings.setContentDescription("Settings");
+        Icon settings = new Icon(page == 5 ? "back" : "settings", accent);
+        settings.setBackground(touch(raised, CORNER, line));
+        settings.setContentDescription(page == 5 ? "Back from settings" : "Settings");
         settings.setFocusable(true);
-        settings.setOnClickListener(v -> go(5));
-        top.addView(settings, new LinearLayout.LayoutParams(dp(43), dp(43)));
+        settings.setOnClickListener(v -> go(page == 5 ? lastPage : 5));
+        top.addView(settings, new LinearLayout.LayoutParams(dp(46), dp(46)));
         push(root, top);
-
+        rule(root);
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
         body = column();
-        body.setPadding(dp(18), dp(16), dp(18), dp(12));
-        scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+        body.setPadding(dp(18), dp(19), dp(18), dp(15));
+        int width = getResources().getConfiguration().screenWidthDp > 720 ? dp(720) : -1;
+        scroll.addView(body, new ScrollView.LayoutParams(width, -2, Gravity.CENTER_HORIZONTAL));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        status = text(message, 11, accent, false);
+        status = text(message, 12, accent, false);
+        status.setMaxLines(2);
         status.setPadding(dp(18), dp(3), dp(18), dp(5));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
         push(root, status);
 
+        rule(root);
         bar = row();
-        bar.setBackgroundColor(panel);
+        bar.setBackgroundColor(bg);
         bar.setPadding(dp(6), dp(6), dp(6), dp(4));
         for (int i = 0; i < TABS.length; i++) {
             int dest = i;
@@ -396,16 +371,20 @@ public final class MainActivity extends Activity {
             LinearLayout cell = column();
             cell.setGravity(Gravity.CENTER);
             cell.setPadding(0, dp(6), 0, dp(6));
-            cell.setBackground(touch(active ? accentSoft : panel, 9, 0));
-            Icon icon = new Icon(ICONS[i], active ? accent : muted);
+            cell.setBackground(touch(active ? accentSoft : bg, CORNER, active ? line : 0));
+            cell.setMinimumHeight(dp(51));
+            Icon icon = new Icon(ICONS[i], active ? Appearance.legible(accent, accentSoft) : muted);
             cell.addView(icon, new LinearLayout.LayoutParams(dp(23), dp(23)));
             gap(cell, 4);
-            push(cell, centered(TABS[i], active ? accent : muted, active));
+            push(cell, centered(TABS[i], active ? Appearance.legible(accent, accentSoft) : muted, active));
             cell.setSelected(active);
             cell.setContentDescription(TABS[i]);
             cell.setFocusable(true);
             cell.setOnClickListener(v -> go(dest));
-            weight(bar, cell);
+            LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(0, -2, 1);
+            slot.setMarginStart(dp(2));
+            slot.setMarginEnd(dp(2));
+            bar.addView(cell, slot);
         }
         push(root, bar);
         switch (page) {
@@ -416,9 +395,16 @@ public final class MainActivity extends Activity {
             case 5: showSettings(); break;
             default: showOverview();
         }
-        if (y != 0) scroll.post(() -> scroll.scrollTo(0, y));
+        ScrollView current = scroll;
+        if (y != 0) current.post(() -> current.scrollTo(0, y));
         root.requestApplyInsets();
     }
+    private void rule(LinearLayout parent) {
+        View divider = new View(this);
+        divider.setBackgroundColor(line);
+        parent.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+    }
+
     private TextView centered(String label, int ink, boolean bold) {
         TextView tv = text(label, 10, ink, bold);
         tv.setGravity(Gravity.CENTER);
@@ -427,18 +413,27 @@ public final class MainActivity extends Activity {
     }
     private void go(int dest) {
         if (busy || dest == page) return;
+        if (dest == 5) lastPage = page;
         page = dest;
         message = "";
         render(true);
         if (page == 1 && apps == null) refreshApps();
-        if (page == 3 && toolTab == 1 && apps == null) refreshApps(false);
+        else loadTool();
     }
+
     private void openTool(int choice) {
         if (busy) return;
         toolTab = choice;
         if (page != 3) { go(3); return; }
+        message = "";
         render(true);
-        if (toolTab == 1 && apps == null) refreshApps(false);
+        loadTool();
+    }
+
+    private void loadTool() {
+        if (page != 3) return;
+        if (toolTab == 1 && apps == null && connected()) refreshApps(false);
+        if (toolTab == ROOT) rootTools.resume();
     }
     void announce(String msg) {
         message = msg;
@@ -447,100 +442,129 @@ public final class MainActivity extends Activity {
             status.setVisibility(msg.isEmpty() ? View.GONE : View.VISIBLE);
         }
     }
-    private void updateConnectionStatus() {
-        if (busy || page != 0 && page != 5) return;
-        render(false);
-    }
-    private void connect() {
-        try {
-            if (!Shizuku.pingBinder()) {
-                openAppOrSite("moe.shizuku.privileged.api", "https://shizuku.rikka.app/");
-                announce("Start Shizuku, then return and select Connect.");
-            } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bindShell();
-            else if (Shizuku.shouldShowRequestPermissionRationale()) {
-                announce("Allow Vyperia Optimizer from Shizuku’s authorized apps.");
-                openAppOrSite("moe.shizuku.privileged.api", "https://shizuku.rikka.app/");
-            } else Shizuku.requestPermission(PERMISSION);
-        } catch (RuntimeException e) { error(e); }
-    }
-    private void bindShell() {
-        if (binding || shell != null) return;
-        try {
-            binding = true;
-            Shizuku.bindUserService(shellArgs, connection);
-            main.postDelayed(bindTimeout, 12000);
-            announce("Connecting to Shizuku…");
-        } catch (RuntimeException e) { binding = false; error(e); }
-    }
-    private void disconnect() {
-        try {
-            Shizuku.unbindUserService(shellArgs, connection, true);
-            shell = null;
-            binding = false;
+    private void accessChanged() {
+        if (destroyed) return;
+        IOptimizerShell current = access.service();
+        if (shell != current) {
+            shell = current;
             cacheOnly = false;
             device = new JSONObject();
-            render(false);
-            announce("Shizuku disconnected");
-        } catch (RuntimeException e) { error(e); }
+            if (current != null) worker.execute(() -> readCapabilities(current));
+        }
+        render(false);
+        if (!busy && page == 3 && toolTab == 1 && current != null && apps == null) refreshApps(false);
     }
+
+    private void readCapabilities(IOptimizerShell current) {
+        boolean cache = false;
+        JSONObject info = new JSONObject();
+        try { cache = current.cacheAvailable(); } catch (Exception ignored) { }
+        try { info = new JSONObject(current.deviceInfo()); } catch (Exception ignored) { }
+        boolean canClean = cache;
+        JSONObject details = info;
+        main.post(() -> {
+            if (destroyed || shell != current) return;
+            cacheOnly = canClean;
+            device = details;
+            if (page == 3 || page == 1) render(false);
+        });
+    }
+
+    private void connect() { access.connect(); }
+
+    void openShizuku() { openAppOrSite(ShizukuAccess.PKG, ShizukuAccess.GUIDE); }
+
     boolean connected() { return shell != null && shell.asBinder().isBinderAlive(); }
+
     void linkShizuku(LinearLayout card) {
-        gap(card, 12);
-        push(card, button(connected() ? "Disconnect Shizuku" : "Connect Shizuku", !connected(),
-                connected() ? this::disconnect : this::connect));
+        ShizukuAccess.Status state = access.status();
+        if (state == ShizukuAccess.Status.CONNECTED) return;
+        gap(card, 10);
+        TextView action = button(state.action, true, this::connect);
+        action.setEnabled(state != ShizukuAccess.Status.CONNECTING);
+        push(card, action);
     }
+
     private String version() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
-        catch (PackageManager.NameNotFoundException e) { return "1.0.1"; }
+        catch (PackageManager.NameNotFoundException e) { return "Unknown"; }
     }
+
+    private void accessCard(LinearLayout card, boolean overview) {
+        LinearLayout header = row();
+        weight(header, text("Shizuku", 17, text, true));
+        ShizukuAccess.Status state = access.status();
+        int statusInk = state == ShizukuAccess.Status.CONNECTED
+                ? Appearance.legible(light ? 0xFF286A49 : 0xFF82D9A2, panel) : muted;
+        View dot = new View(this);
+        dot.setBackground(fill(statusInk, 3, 0));
+        header.addView(dot, new LinearLayout.LayoutParams(dp(6), dp(6)));
+        space(header);
+        header.addView(text(state.label, 12, statusInk, true));
+        push(card, header);
+        linkShizuku(card);
+        downloads.show(card, overview);
+        if (!overview && !access.paused()) {
+            gap(card, 8);
+            push(card, button("Pause auto-connect", false, () -> access.pause()));
+        }
+    }
+
     private void showOverview() {
         heading("Overview", AndroidTools.device() + "  ·  Android " + Build.VERSION.RELEASE);
-        LinearLayout storage = card(body);
         StatFs disk = new StatFs(Environment.getDataDirectory().getAbsolutePath());
         long total = disk.getTotalBytes(), free = disk.getAvailableBytes();
-        cardText(storage, "Device storage", AndroidTools.bytes(free) + " free of " + AndroidTools.bytes(total));
-        gap(storage, 12);
-        progress(storage, total == 0 ? 0 : (double) (total - free) / total);
-        gap(storage, 10);
-        push(storage, button("Review files", false, () -> go(2)));
-
-        LinearLayout ram = card(body);
-        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-        getSystemService(ActivityManager.class).getMemoryInfo(info);
-        cardText(ram, "Memory", AndroidTools.bytes(info.availMem) + " available of " + AndroidTools.bytes(info.totalMem));
-        gap(ram, 10);
-        progress(ram, info.totalMem == 0 ? 0 : (double) (info.totalMem - info.availMem) / info.totalMem);
-
-        LinearLayout access = card(body);
-        cardText(access, connected() ? "Shizuku connected" : "Shizuku",
-                connected() ? "App freezing, recovery, and system tweaks are available."
-                        : "Connect for app freezing, animation scales, screen timeout, and supported cache cleanup.");
-        linkShizuku(access);
-        LinearLayout quick = card(body);
+        ActivityManager.MemoryInfo ram = new ActivityManager.MemoryInfo();
+        getSystemService(ActivityManager.class).getMemoryInfo(ram);
         BatteryManager battery = getSystemService(BatteryManager.class);
         int percent = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        String power = percent < 0 || percent > 100 ? "Battery level unavailable" : percent + "% battery";
-        if (battery.isCharging()) power += "  ·  Charging";
-        int thermal = Build.VERSION.SDK_INT >= 29 ? getSystemService(PowerManager.class).getCurrentThermalStatus() : -1;
-        if (thermal >= 0 && thermal <= 6) power += "\nThermal: " + new String[]{"Normal", "Light", "Moderate", "Severe",
-                "Critical", "Emergency", "Shutdown"}[thermal];
-        cardText(quick, "Device settings", power);
+        PowerManager power = getSystemService(PowerManager.class);
+        int thermal = Build.VERSION.SDK_INT >= 29 ? power.getCurrentThermalStatus() : -1;
+        String[] levels = {"Normal", "Light", "Moderate", "Severe", "Critical", "Emergency", "Shutdown"};
+        LinearLayout health = card(body);
+        metric(health, "Battery", percent < 0 || percent > 100 ? "Unavailable" : percent + "%",
+                battery.isCharging() ? "Charging" : power.isPowerSaveMode() ? "Battery Saver on" : "", percent / 100d);
+        gap(health, 12);
+        metric(health, "Memory", AndroidTools.bytes(ram.availMem) + " free",
+                AndroidTools.bytes(ram.totalMem) + " total",
+                ram.totalMem == 0 ? 0 : (double) (ram.totalMem - ram.availMem) / ram.totalMem);
+        gap(health, 12);
+        metric(health, "Storage", AndroidTools.bytes(free) + " free", AndroidTools.bytes(total) + " total",
+                total == 0 ? 0 : (double) (total - free) / total);
+        if (thermal >= 0 && thermal < levels.length) {
+            gap(health, 11);
+            push(health, text("Thermal status · " + levels[thermal], 12, muted, false));
+        }
+
+        accessCard(card(body), true);
+        LinearLayout quick = card(body);
+        cardText(quick, "Quick actions", null);
         gap(quick, 10);
-        buttons(quick, "Battery saver", () -> settings(Settings.ACTION_BATTERY_SAVER_SETTINGS),
-                "Display", () -> settings(Settings.ACTION_DISPLAY_SETTINGS));
+        buttons(quick, "Graphics & games", () -> openTool(1), "Display", () -> openTool(4));
         gap(quick, 8);
-        buttons(quick, "Graphics and games", () -> openTool(1),
-                "Network tools", () -> openTool(3));
+        buttons(quick, "Android settings", () -> openTool(ANDROID), "Developer options", () -> openTool(DEVELOPER));
         gap(quick, 8);
-        buttons(quick, "App battery usage", () -> settings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-                "Private DNS", () -> open(new Intent("android.settings.PRIVATE_DNS_SETTINGS"), Settings.ACTION_WIRELESS_SETTINGS));
+        buttons(quick, "Battery", () -> openTool(2), "Review files", () -> go(2));
+    }
+
+    private void metric(LinearLayout card, String name, String value, String info, double ratio) {
+        LinearLayout label = row();
+        weight(label, text(name, 14, text, true));
+        label.addView(text(value, 13, text, true));
+        push(card, label);
+        gap(card, 6);
+        progress(card, ratio);
+        if (!info.isEmpty()) {
+            gap(card, 4);
+            push(card, text(info, 11, muted, false));
+        }
     }
     private void progress(LinearLayout parent, double ratio) {
         LinearLayout track = row();
-        track.setBackground(fill(raised, 6, 0));
+        track.setBackground(fill(raised, CORNER, 0));
         double val = Math.max(0, Math.min(1, ratio));
         View used = new View(this);
-        used.setBackground(fill(accent, 6, 0));
+        used.setBackground(fill(accent, CORNER, 0));
         track.addView(used, new LinearLayout.LayoutParams(0, dp(6), (float) val));
         track.addView(new View(this), new LinearLayout.LayoutParams(0, dp(6), (float) (1 - val)));
         push(parent, track);
@@ -595,7 +619,7 @@ public final class MainActivity extends Activity {
             push(body, button("Review freeze selection", true, this::freezeSelection));
             gap(body, 9);
         } else {
-            push(body, button("Connect Shizuku", false, this::connect));
+            linkShizuku(body);
             gap(body, 9);
         }
         appRows = column();
@@ -683,7 +707,7 @@ public final class MainActivity extends Activity {
             r.addView(check);
         }
         push(border, r);
-        border.setBackground(touch(panel, 14, line));
+        border.setBackground(touch(panel, CORNER, line));
         border.setOnClickListener(v -> { if (!busy) appDetails(app); });
         border.setFocusable(true);
     }
@@ -710,6 +734,8 @@ public final class MainActivity extends Activity {
             List<Runnable> actions = new ArrayList<>();
             add(labels, actions, "Android app info", () -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     AndroidTools.packageUri(app.pkg())), Settings.ACTION_APPLICATION_SETTINGS));
+            add(labels, actions, "App notifications", () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, app.pkg()), Settings.ACTION_APPLICATION_SETTINGS));
             Intent launch = getPackageManager().getLaunchIntentForPackage(app.pkg());
             if (launch != null) add(labels, actions, "Open app", () -> open(launch, null));
             if (app.allowed && connected()) {
@@ -976,27 +1002,40 @@ public final class MainActivity extends Activity {
     }
 
     private void showTweaks() {
-        heading("Tweaks", "Choose the settings you want to change. Recovery saves the previous values.");
-        LinearLayout tabs = row();
-        for (int i = 0; i < TOOLS.length; i++) {
-            int choice = i;
-            if (i > 0) space(tabs);
-            TextView tab = button(TOOLS[i], toolTab == i, () -> openTool(choice));
-            tab.setPadding(dp(2), dp(9), dp(2), dp(9));
-            tab.setTextSize(12);
-            weight(tabs, tab);
+        heading("Tweaks", null);
+        for (int[] group : TOOL_ROWS) {
+            LinearLayout tabs = row();
+            for (int choice : group) {
+                if (tabs.getChildCount() > 0) space(tabs);
+                TextView tab = button(TOOLS[choice], toolTab == choice, () -> openTool(choice));
+                tab.setPadding(dp(2), dp(9), dp(2), dp(9));
+                tab.setTextSize(12);
+                tab.setSelected(toolTab == choice);
+                weight(tabs, tab);
+            }
+            push(body, tabs);
+            gap(body, 7);
         }
-        push(body, tabs);
-        gap(body, 11);
-        if (toolTab == 1) { tools.graphics(); return; }
-        if (toolTab == 2) { tools.power(); return; }
-        if (toolTab == 3) { tools.network(); return; }
-        if (toolTab == 4) { tools.display(); return; }
-        if (toolTab == ROOT) { rootTools.show(); return; }
-        LinearLayout access = card(body);
-        cardText(access, connected() ? "Shizuku connected" : "Shizuku required",
-                "Vyperia saves the original value of each tweak in Recovery.");
-        linkShizuku(access);
+        gap(body, 5);
+        switch (toolTab) {
+            case 1: tools.graphics(); break;
+            case 2: tools.power(); break;
+            case 3: tools.network(); break;
+            case 4: tools.display(); break;
+            case ROOT: rootTools.show(); break;
+            case DEVELOPER: systemTools.developer(); break;
+            case ANDROID: systemTools.android(); break;
+            default: showGeneral();
+        }
+    }
+
+    private void showGeneral() {
+        if (!connected()) {
+            LinearLayout card = card(body);
+            cardText(card, "Shizuku", "Connect to adjust animations and apply performance profiles.");
+            linkShizuku(card);
+        }
+        systemTools.profiles();
         LinearLayout motion = card(body);
         cardText(motion, "Animation speed", "Shorter animations can make navigation feel quicker.");
         String[] animationStates = new String[3];
@@ -1017,7 +1056,7 @@ public final class MainActivity extends Activity {
         cardText(screen, "Screen timeout", timeoutLabel(duration));
         gap(screen, 9);
         push(screen, button("Change timeout", false, () -> {
-            if (!needShell()) return;
+            if (!needAccess("screen_off_timeout")) return;
             String[] names = {"15 seconds", "30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes", "Custom seconds"};
             String[] values = {"15000", "30000", "60000", "120000", "300000", "600000"};
             singles("Screen timeout", names, choice -> {
@@ -1065,7 +1104,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void oneOption(String key, String label, String expected, String value) {
-        if (!needShell()) return;
+        if (!needAccess(key)) return;
         String result = key.equals("battery_saver") ? (value.equals("1") ? "On" : "Off")
                 : key.equals("screen_off_timeout") ? timeoutLabel(value)
                 : Arrays.asList(AndroidTools.ANIMATIONS).contains(key) ? scale(value) : DeviceOptions.description(key, value);
@@ -1099,6 +1138,20 @@ public final class MainActivity extends Activity {
         announce("Connect Shizuku to make this change.");
         return false;
     }
+
+    boolean needAccess(String key) {
+        if (connected()) return true;
+        if (!DeviceOptions.canWriteLocally(key)) return needShell();
+        if (Settings.System.canWrite(this)) return true;
+        confirm("Allow system settings changes?", "Android lets Vyperia change settings such as screen timeout and rotation. Enable access, then return to choose a value.",
+                "Open permission screen", this::writePermission);
+        return false;
+    }
+
+    void writePermission() {
+        open(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, AndroidTools.packageUri(getPackageName())), Settings.ACTION_SETTINGS);
+    }
+
     private void showRecovery() {
         heading("Recovery", "Restore the app state or system setting saved before Vyperia changed it.");
         LinearLayout kernel = card(body);
@@ -1109,14 +1162,18 @@ public final class MainActivity extends Activity {
         try { rows = state.backups(); }
         catch (RuntimeException e) { cardText(card(body), "Recovery is unavailable", readable(e)); return; }
         if (rows.isEmpty()) { cardText(card(body), "No backups yet", "Backups will appear here after you apply a tweak or change an app’s state."); return; }
-        if (!connected()) linkShizuku(card(body));
+        if (!connected() && rows.stream().anyMatch(row -> !DeviceOptions.canWriteLocally(row.key))) {
+            LinearLayout access = card(body);
+            cardText(access, "Shizuku", "Some backups need Shizuku to restore.");
+            linkShizuku(access);
+        }
         for (OptimizerState.Backup backup : rows) {
             LinearLayout box = card(body);
             cardText(box, backup.label, "Original: " + describe(backup.key, backup.original)
                     + "  ·  Last change: " + describe(backup.key, backup.pending == null ? backup.last : backup.pending));
             gap(box, 9);
             buttons(box, "Restore", () -> {
-                if (!needShell()) return;
+                if (!needAccess(backup.key)) return;
                 confirm("Restore " + backup.label + "?", "Restore the original value: " + describe(backup.key, backup.original),
                         "Restore", () -> {
                     IOptimizerShell current = shell;
@@ -1129,7 +1186,7 @@ public final class MainActivity extends Activity {
                             label -> { render(false); announce("Removed backup · " + label); })));
         }
     }
-    private static String describe(String key, String value) {
+    static String describe(String key, String value) {
         if (key.startsWith("app:")) {
             switch (value) {
                 case "1": return "Enabled";
@@ -1145,24 +1202,19 @@ public final class MainActivity extends Activity {
         return DeviceOptions.description(key, value);
     }
     private void showSettings() {
-        heading("Settings", "Choose how Vyperia looks and manage permissions and updates.");
-        LinearLayout look = card(body);
-        cardText(look, "Appearance", (light ? "Light" : "Dark") + " theme  ·  " + prefs.getString("accent", "Purple"));
-        gap(look, 9);
-        buttons(look, "Switch to " + (light ? "dark" : "light"), () -> {
-            prefs.edit().putBoolean("light", !light).apply();
-            recreate();
-        }, "Accent color", () -> singles("Accent color", new String[]{"Purple", "Mint", "Blue", "Rose"},
-                choice -> { prefs.edit().putString("accent", choice).apply(); palette(); render(false); }));
+        heading("Settings", null);
+        showAppearance();
+        accessCard(card(body), false);
+
         LinearLayout links = card(body);
-        cardText(links, "Permissions", "Grant each permission in Android as needed.");
-        gap(links, 5);
-        linkShizuku(links);
-        gap(links, 8);
+        cardText(links, "App permissions", null);
+        gap(links, 9);
         buttons(links, storageAllowed() ? "Storage settings" : "Storage access",
                 storageAllowed() ? () -> settings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) : this::storagePermission,
                 "Usage access", () -> settings(Settings.ACTION_USAGE_ACCESS_SETTINGS));
-
+        gap(links, 8);
+        push(links, button(Settings.System.canWrite(this) ? "System settings access" : "Allow system settings changes",
+                false, this::writePermission));
         LinearLayout updates = card(body);
         cardText(updates, "Updates", "Installed v" + version());
         gap(updates, 9);
@@ -1186,8 +1238,103 @@ public final class MainActivity extends Activity {
         }, notice -> tell("Shizuku API", notice))));
     }
 
+    private void showAppearance() {
+        LinearLayout card = card(body);
+        cardText(card, "Appearance", "Theme · " + appearance.theme.name);
+        gap(card, 11);
+        for (int i = 0; i < Appearance.PRESETS.length; i += 2) {
+            LinearLayout pair = row();
+            for (int j = i; j < i + 2; j++) {
+                if (j != i) space(pair);
+                if (j < Appearance.PRESETS.length) {
+                    Appearance.Theme theme = Appearance.PRESETS[j];
+                    weight(pair, themeChip(theme, () -> selectTheme(theme)));
+                } else weight(pair, themeChip(new Appearance.Theme(Appearance.CUSTOM,
+                        prefs.getInt("theme_bg", bg), prefs.getInt("theme_accent", appearance.theme.accent)),
+                        this::customColors));
+            }
+            push(card, pair);
+            if (i + 2 < Appearance.PRESETS.length) gap(card, 8);
+        }
+    }
+
+    private TextView themeChip(Appearance.Theme theme, Runnable choose) {
+        boolean selected = theme.name.equals(appearance.theme.name);
+        TextView chip = button(theme.name, false, choose);
+        chip.setTextColor(Appearance.legible(theme.accent, theme.bg));
+        chip.setBackground(touch(theme.bg, CORNER, selected ? accent : line));
+        chip.setSelected(selected);
+        return chip;
+    }
+
+    private void selectTheme(Appearance.Theme theme) {
+        Appearance.save(prefs, theme);
+        if (new Appearance(theme).light != light) recreate();
+        else {
+            palette();
+            render(false);
+        }
+    }
+
+    private void customColors() {
+        LinearLayout fields = column();
+        fields.setPadding(dp(20), dp(6), dp(20), dp(4));
+        EditText base = searchField("#000000", "Background hex color",
+                Appearance.hex(prefs.getInt("theme_bg", bg)));
+        EditText ink = searchField("#5865F2", "Accent hex color",
+                Appearance.hex(prefs.getInt("theme_accent", appearance.theme.accent)));
+        int hexInput = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        base.setInputType(hexInput);
+        ink.setInputType(hexInput);
+        base.setSelectAllOnFocus(true);
+        ink.setSelectAllOnFocus(true);
+        push(fields, text("Background", 14, text, true));
+        gap(fields, 6);
+        push(fields, base);
+        gap(fields, 10);
+        push(fields, text("Accent", 14, text, true));
+        gap(fields, 6);
+        push(fields, ink);
+        gap(fields, 12);
+        TextView sample = button("Preview", true, () -> { });
+        sample.setClickable(false);
+        sample.setFocusable(false);
+        push(fields, sample);
+        Runnable preview = () -> {
+            try {
+                int background = Appearance.parse(base.getText().toString());
+                int accentColor = Appearance.parse(ink.getText().toString());
+                Appearance theme = new Appearance(new Appearance.Theme(Appearance.CUSTOM, background, accentColor));
+                sample.setTextColor(theme.accentInk);
+                android.graphics.drawable.LayerDrawable previewShape = new android.graphics.drawable.LayerDrawable(
+                        new Drawable[]{fill(background, CORNER, line), fill(accentColor, CORNER, theme.line)});
+                previewShape.setLayerInset(1, dp(8), dp(6), dp(8), dp(6));
+                sample.setBackground(previewShape);
+            } catch (IllegalArgumentException ignored) { }
+        };
+        TextWatcher colors = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence value, int start, int before, int count) { preview.run(); }
+            @Override public void afterTextChanged(Editable value) { }
+        };
+        base.addTextChangedListener(colors);
+        ink.addTextChangedListener(colors);
+        preview.run();
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Custom colors").setView(fields)
+                .setNegativeButton("Cancel", null).setPositiveButton("Apply", null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            int background, accentColor;
+            try { background = Appearance.parse(base.getText().toString()); }
+            catch (IllegalArgumentException e) { base.setError(e.getMessage()); return; }
+            try { accentColor = Appearance.parse(ink.getText().toString()); }
+            catch (IllegalArgumentException e) { ink.setError(e.getMessage()); return; }
+            dialog.dismiss();
+            selectTheme(new Appearance.Theme(Appearance.CUSTOM, background, accentColor));
+        });
+    }
+
     void settings(String action) { open(new Intent(action), Settings.ACTION_SETTINGS); }
-    private void url(String link) { open(new Intent(Intent.ACTION_VIEW, Uri.parse(link)), null); }
+    void url(String link) { open(new Intent(Intent.ACTION_VIEW, Uri.parse(link)), null); }
     private void openAppOrSite(String pkg, String fallback) {
         Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
         if (launch == null) url(fallback);
@@ -1295,11 +1442,19 @@ public final class MainActivity extends Activity {
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            float s = Math.min(getWidth(), getHeight()) / ("settings".equals(name) ? 48f : 26f);
+            float s = Math.min(getWidth(), getHeight()) /
+                    (name.equals("settings") || name.equals("back") ? 48f : 26f);
             canvas.save();
             canvas.translate(getWidth() / 2f - s * 12, getHeight() / 2f - s * 12);
             canvas.scale(s, s);
             switch (name) {
+                case "back":
+                    draw(canvas, 13,5, 6,12, 13,19);
+                    draw(canvas, 6,12, 21,12);
+                    break;
+                case "right":
+                    draw(canvas, 9,5, 16,12, 9,19);
+                    break;
                 case "home":
                     draw(canvas, 3,11, 12,4, 21,11, 19,11, 19,20, 5,20, 5,11);
                     draw(canvas, 10,20, 10,14, 14,14, 14,20);

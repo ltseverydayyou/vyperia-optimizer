@@ -14,6 +14,7 @@ final class RootTools {
     private final MainActivity app;
     private final SharedPreferences prefs;
     private RootKernel.Snapshot snap;
+    private boolean checked;
 
     RootTools(MainActivity app) {
         this.app = app;
@@ -27,6 +28,13 @@ final class RootTools {
                         : "These controls apply to the current boot. Android and Game Space may update clock limits during use.");
         app.gap(access, 9);
         app.push(access, app.button(snap == null ? "Check root access" : "Refresh kernel controls", true, this::scan));
+        if (prefs.getBoolean("auto", false)) {
+            app.gap(access, 8);
+            app.push(access, app.button("Forget auto-check", false, () -> {
+                prefs.edit().putBoolean("auto", false).apply();
+                app.render(false);
+            }));
+        }
         if (snap == null) return;
         if (snap.groups.isEmpty()) {
             app.cardText(app.card(app.body), "No kernel controls found", "This firmware does not expose any of the supported controls.");
@@ -52,8 +60,26 @@ final class RootTools {
         RootKernel.clearCache(item.pkg(), app.getApplicationInfo().uid / 100000);
     }
 
-    private void scan() {
-        app.task("Checking root access…", RootKernel::scan, result -> showResult(result, "Root access verified"));
+    void resume() {
+        if (!checked && prefs.getBoolean("auto", false)) check(false);
+    }
+
+    private void scan() { check(true); }
+
+    private void check(boolean report) {
+        app.task("Reading kernel controls…", () -> {
+            try { return RootKernel.scan(); }
+            catch (RuntimeException e) {
+                if (report) throw e;
+                return null;
+            }
+        }, result -> {
+            checked = true;
+            if (result != null) {
+                prefs.edit().putBoolean("auto", true).apply();
+                showResult(result, report ? "Root access verified" : "");
+            } else app.announce("Root isn’t available. Check access in your root manager.");
+        });
     }
 
     private void showResult(RootKernel.Snapshot result, String message) {

@@ -9,7 +9,7 @@ Vyperia Optimizer is a free Android app for debloating, cleanup, and performance
 - **Battery and network** cover Battery Saver and its custom threshold, Adaptive Battery, cached-app freezing, Private DNS, Data Saver, and radio scanning. Per-app tools include background activity, metered data, standby buckets, and battery exemptions.
 - **Apps** shows icons, game and debloat filters, batch freezing, and optional system-app removal for the current profile. The app tools also offer force stop, supported cache-only cleanup, and Android’s profile-guided compilation. Optional usage access shows app storage and adds a 30-day unused-app filter.
 - **Cleaner** previews files in Downloads, Screenshots, Movies, and DCIM. Scan all files, files at least 10 MB, or exact duplicates. The duplicate scan compares file content and keeps one copy. Vyperia checks that the reviewed files are still the same before deleting them.
-- **Overview and Settings** show storage, memory, battery, and thermal status where available. Choose a light or dark theme and accent, and check for new Android releases on GitLab.
+- **Overview and Settings** show storage, memory, battery, and thermal status where available. Choose Black, Blurple, Midnight Purple, Ocean, Forest, Rose, Light, or your own background and accent colors. Check for new Android releases on GitLab.
 - **Root controls** show the CPU governor and maximum clock for each supported CPU policy, the Adreno clock cap and live statistics on supported KGSL devices, ZRAM usage, swap settings, and the I/O scheduler and read-ahead for user data storage.
 - **Recovery** saves previous settings and app states. Review and restore them from the Recovery tab. Root controls have their own Restore buttons.
 
@@ -17,7 +17,7 @@ Vyperia Optimizer is a free Android app for debloating, cleanup, and performance
 
 Open **Tweaks → Root → Check root access** after granting Vyperia access in KernelSU or your device’s root manager. The app reads what the running kernel provides. Available CPU and GPU clock steps come from the driver. The GPU control lowers the existing ceiling, and the kernel still manages thermal limits.
 
-Each successful change is read back from the kernel. Use **Restore** next to the control to recover the saved original. Kernel values are current-boot settings. After restarting, enable root again if your device requires it, then scan the new session.
+Each successful change is read back from the kernel. Use **Restore** next to the control to recover the saved original. Kernel values are current-boot settings. After a successful root check, opening the Root tab again automatically reads the current session while root access is available. Use **Forget auto-check** to stop this behavior.
 
 When Shizuku cache cleanup is unavailable, **Apps → app → Clear app cache with root** uses Android’s cache-only command on builds that provide it. Android manages the cache files for the selected profile.
 
@@ -37,7 +37,11 @@ Run the local regression checks with `bash tools/test-optimizer.sh`. These exerc
 
 ## Permissions and device support
 
-Start [Shizuku](https://shizuku.rikka.app/) and choose **Connect Shizuku** in Vyperia to apply system tweaks or manage apps. These tools work without root. Settings you change can persist across restarts. Shizuku may need to be started again after restarting the phone.
+Start [Shizuku](https://shizuku.rikka.app/), then authorize Vyperia once to apply advanced tweaks or manage apps. Vyperia reconnects whenever the authorized service is running. Use **Settings → Shizuku** to pause auto-connect or download the latest official APK. If the Shizuku service stops, start it again using your usual method.
+
+Without Shizuku, grant **Modify system settings** to change screen timeout, text size, rotation, adaptive brightness and input feedback. **Tweaks → Android** also links to Android’s own settings. **Tweaks → Developer** offers charging behavior, touch overlays, supported multi-window controls and a shortcut to Android’s Developer options. Recovery tracks direct settings changes from both access methods.
+
+**Tweaks → General → Profiles** lets you review and apply faster transitions, lower idle radio use, or quiet touch controls in one step.
 
 ANGLE runs compatible OpenGL ES apps through Vulkan. A game that already uses Vulkan selects and controls its own renderer. Android and the phone vendor determine driver availability, supported display modes, and Game Mode behavior. A frame rate limit can reduce peak FPS or improve consistency depending on the game.
 

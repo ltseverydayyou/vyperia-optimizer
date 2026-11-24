@@ -80,6 +80,7 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
             String production = driverPackage("ro.gfx.driver.0");
             String developer = driverPackage("ro.gfx.driver.1");
             String blur = run("/system/bin/wm", "disable-blur").text.toLowerCase(Locale.ROOT);
+            Result wifi = run("/system/bin/cmd", "wifi", "is-verbose-logging");
             return new JSONObject().put("egl", egl).put("vulkan", prop("ro.hardware.vulkan"))
                     .put("angle", Build.VERSION.SDK_INT >= 29 && (systemAngle || providers.size() == 1))
                     .put("native", Build.VERSION.SDK_INT >= 29 && !egl.equals("angle"))
@@ -91,6 +92,7 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
                     .put("game", Build.VERSION.SDK_INT >= 31 && run("/system/bin/cmd", "game", "help").text.contains("list-modes"))
                     .put("dataSaver", run("/system/bin/cmd", "netpolicy", "help").text.contains("set restrict-background"))
                     .put("blur", blur.contains("supported on device: true"))
+                    .put("wifiLog", error(wifi).isEmpty() && DeviceOptions.oneOf(wifi.text.trim(), "enabled", "disabled"))
                     .put("freezer", Build.VERSION.SDK_INT >= 30 && new File("/sys/fs/cgroup/cgroup.controllers").exists())
                     .toString();
         } catch (JSONException e) { throw new IllegalStateException("Unable to read graphics features.", e); }
@@ -124,6 +126,13 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
         if (id.equals(DeviceOptions.RATE)) return pair("system", DeviceOptions.RATE_KEYS);
         if (id.equals(DeviceOptions.DATA_SAVER)) return dataSaver();
         if (id.equals("cached_apps_freezer")) return get("global", id);
+        if (DeviceOptions.developerSetting(id)) return get(DeviceOptions.scope(id), id);
+        if (id.equals(DeviceOptions.WIFI_LOG)) {
+            String level = output(run("/system/bin/cmd", "wifi", "is-verbose-logging"));
+            if (!DeviceOptions.oneOf(level, "enabled", "disabled"))
+                throw new IllegalStateException("Android did not report Wi-Fi logging status.");
+            return level.equals("enabled") ? "1" : "0";
+        }
         String pkg = packageFrom(id);
         if (id.startsWith(DeviceOptions.REMOVAL)) return installedState(pkg);
         ApplicationInfo app = checkPackage(pkg, false);
@@ -152,13 +161,18 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
                 if (!"null".equals(value) && !DeviceOptions.number(value, 0, 20)) return "Invalid animation scale.";
                 return put("global", id, value);
             }
-            if ("screen_off_timeout".equals(id)) {
-                if (!"null".equals(value) && !value.matches("[0-9]{1,10}")) return "Invalid screen timeout.";
+            if (DeviceOptions.canWriteLocally(id)) {
+                if (!DeviceOptions.localValue(id, value)) return "Invalid system setting value.";
                 return put("system", id, value);
             }
-            if ("font_scale".equals(id)) {
-                if (!"null".equals(value) && !DeviceOptions.number(value, .5, 3)) return "Invalid font scale.";
-                return put("system", id, value);
+            if (id.equals(DeviceOptions.STAY_AWAKE)) {
+                if (!value.equals("null") && !(value.matches("[0-9]{1,2}") && Integer.parseInt(value) <= 15))
+                    return "Invalid charger selection.";
+                return put("global", id, value);
+            }
+            if (id.equals(DeviceOptions.WIFI_LOG)) {
+                if (!binary(value)) return "Invalid Wi-Fi logging value.";
+                return error(run("/system/bin/cmd", "wifi", "set-verbose-logging", value.equals("1") ? "enabled" : "disabled"));
             }
             if ("low_power_trigger_level".equals(id)) {
                 if (!"null".equals(value) && !(value.matches("[0-9]{1,3}") && Integer.parseInt(value) <= 100))

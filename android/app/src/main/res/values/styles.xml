@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="vyperia_icon_background">#1B112A</color>
     <string name="app_name">Vyperia Optimizer</string>
     <style name="OptimizerDark" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:colorAccent">#C2ABFF</item>
-        <item name="android:windowBackground">#100D19</item>
+        <item name="android:colorAccent">#E1E6ED</item>
+        <item name="android:windowBackground">#000000</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
     <style name="OptimizerLight" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:colorAccent">#633CB3</item>
-        <item name="android:windowBackground">#F7F3FD</item>
+        <item name="android:colorAccent">#343B48</item>
+        <item name="android:windowBackground">#F4F5F7</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>

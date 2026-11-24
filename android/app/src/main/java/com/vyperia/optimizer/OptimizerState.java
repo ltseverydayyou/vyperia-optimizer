@@ -83,13 +83,14 @@ final class OptimizerState {
                 throw new IllegalStateException("The app is no longer installed.");
             }
         }
-        String value;
-        DeviceOptions.Toggle option = DeviceOptions.toggle(key);
-        if ("screen_off_timeout".equals(key) || "font_scale".equals(key) || option != null && option.scope.equals("system"))
-            value = Settings.System.getString(ctx.getContentResolver(), key);
-        else if ("battery_saver".equals(key))
+        if ("battery_saver".equals(key))
             return ctx.getSystemService(android.os.PowerManager.class).isPowerSaveMode() ? "1" : "0";
-        else value = Settings.Global.getString(ctx.getContentResolver(), key);
+        String value;
+        switch (DeviceOptions.scope(key)) {
+            case "system": value = Settings.System.getString(ctx.getContentResolver(), key); break;
+            case "secure": value = Settings.Secure.getString(ctx.getContentResolver(), key); break;
+            default: value = Settings.Global.getString(ctx.getContentResolver(), key);
+        }
         return value == null ? "null" : value;
     }
     String read(IOptimizerShell shell, String key) throws Exception {
@@ -119,6 +120,35 @@ final class OptimizerState {
         }
         return label;
     }
+    int applyProfile(IOptimizerShell shell, String[] keys, String[] labels, String[] before, String[] values) throws Exception {
+        for (int i = 0; i < keys.length; i++) {
+            String current = read(shell, keys[i]);
+            if (!equiv(current, before[i])) throw new IllegalStateException(labels[i] + " changed. Review the profile again.");
+            checkedBackup(keys[i], current);
+        }
+        List<Integer> changed = new ArrayList<>();
+        int step = 0;
+        try {
+            for (; step < keys.length; step++) {
+                if (!apply(shell, keys[step], labels[step], before[step], values[step]).isEmpty()) changed.add(step);
+            }
+        } catch (Exception e) {
+            List<String> failed = new ArrayList<>();
+            try {
+                String actual = read(shell, keys[step]);
+                if (!equiv(actual, before[step])) failed.add(labels[step]);
+            } catch (Exception review) { failed.add(labels[step]); }
+            Collections.reverse(changed);
+            for (int index : changed) {
+                try { apply(shell, keys[index], labels[index], values[index], before[index]); }
+                catch (Exception rollback) { failed.add(labels[index]); }
+            }
+            if (!failed.isEmpty()) throw new IllegalStateException("Review these Android settings: " + String.join(", ", failed) + ".", e);
+            throw e;
+        }
+        return changed.size();
+    }
+
     boolean applyGame(IOptimizerShell shell, String pkg, String label, String mode, String original,
                       GameTuning tuning, boolean activate) throws Exception {
         String modeKey = DeviceOptions.GAME + pkg;
@@ -194,7 +224,14 @@ final class OptimizerState {
         if (!prefs.edit().putString(row.key, value.toString()).commit())
             throw new IllegalStateException("Could not save Recovery. Android settings were left as they were.");
     }
-    private static void write(IOptimizerShell shell, String key, String value) throws Exception {
+    private void write(IOptimizerShell shell, String key, String value) throws Exception {
+        if (shell == null && DeviceOptions.canWriteLocally(key)) {
+            if (!DeviceOptions.localValue(key, value)) throw new IllegalArgumentException("Invalid system setting value.");
+            if (!Settings.System.canWrite(ctx)) throw new IllegalStateException("Allow system settings changes first.");
+            if (!Settings.System.putString(ctx.getContentResolver(), key, value.equals("null") ? null : value))
+                throw new IllegalStateException("Android rejected this value.");
+            return;
+        }
         if (shell == null) throw new IllegalStateException("Connect Shizuku first.");
         String outcome;
         if (key.startsWith("app:")) {

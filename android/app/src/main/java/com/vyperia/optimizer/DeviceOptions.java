@@ -13,6 +13,9 @@ final class DeviceOptions {
     static final String FRAME = "frame-stats:";
     static final String RATE = "display_rates";
     static final String DATA_SAVER = "data_saver";
+    static final String STAY_AWAKE = "stay_on_while_plugged_in";
+    static final String ROTATION = "user_rotation";
+    static final String WIFI_LOG = "wifi_verbose_logging";
     static final String ANGLE = "angle:";
     static final String DRIVER = "driver:";
     static final String GAME = "game:";
@@ -52,9 +55,17 @@ final class DeviceOptions {
             s("haptic_feedback_enabled", "Touch vibration", "Enable vibration for taps and other supported interactions.", 26),
             s("sound_effects_enabled", "Touch sounds", "Play interface sound effects when Android or an app uses them.", 26),
             s("dtmf_tone", "Dial pad tones", "Play a tone when tapping numbers in a compatible phone app.", 26),
-            s("show_touches", "Show taps", "Display a small marker where you touch the screen.", 26),
-            s("pointer_location", "Pointer location", "Show a developer overlay with touch coordinates.", 26),
             g("heads_up_notifications_enabled", "Pop-up notifications", "Allow compatible Android builds to show heads-up notifications.", 26)
+    };
+    static final Toggle[] DEVELOPER = {
+            s("show_touches", "Show taps", "Draw a marker where you touch the screen.", 26),
+            s("pointer_location", "Pointer location", "Draw a trace and display touch coordinates.", 26),
+            g("force_resizable_activities", "Force resizable activities", "Allow more apps in split-screen on supported devices. A reboot may be required.", 26),
+            g("enable_freeform_support", "Freeform windows", "Allow experimental floating windows where Android and your launcher support them. A reboot may be required.", 26)
+    };
+    static final Toggle[] NOTIFICATIONS = {
+            new Toggle("show_notification_snooze", "secure", "Notification snoozing",
+                    "Let supported Android builds offer a snooze action on notifications.", 31)
     };
 
     private static Toggle g(String id, String name, String desc, int sdk) { return new Toggle(id, "global", name, desc, sdk); }
@@ -63,10 +74,41 @@ final class DeviceOptions {
     static Toggle toggle(String id) {
         for (Toggle option : POWER) if (option.id.equals(id)) return option;
         for (Toggle option : DISPLAY) if (option.id.equals(id)) return option;
+        for (Toggle option : DEVELOPER) if (option.id.equals(id)) return option;
+        for (Toggle option : NOTIFICATIONS) if (option.id.equals(id)) return option;
         return null;
     }
+    static boolean canWriteLocally(String id) {
+        return oneOf(id, "screen_off_timeout", "font_scale", "accelerometer_rotation", ROTATION,
+                "screen_brightness_mode", "haptic_feedback_enabled", "sound_effects_enabled", "dtmf_tone");
+    }
+
+    static boolean localValue(String id, String value) {
+        if (!canWriteLocally(id)) return false;
+        if (value.equals("null")) return true;
+        switch (id) {
+            case "screen_off_timeout": return value.matches("[0-9]{1,10}") && Long.parseLong(value) <= Integer.MAX_VALUE;
+            case "font_scale": return number(value, .5, 3);
+            case ROTATION: return oneOf(value, "0", "1", "2", "3");
+            default: return oneOf(value, "0", "1");
+        }
+    }
+
+    static String scope(String id) {
+        if (canWriteLocally(id)) return "system";
+        Toggle preset = toggle(id);
+        return preset == null ? "global" : preset.scope;
+    }
+
+    static boolean developerSetting(String id) {
+        if (id.equals(STAY_AWAKE)) return true;
+        for (Toggle option : DEVELOPER) if (option.id.equals(id)) return true;
+        for (Toggle option : NOTIFICATIONS) if (option.id.equals(id)) return true;
+        return false;
+    }
+
     static boolean remote(String id) {
-        return id.equals(DISPLAY_SIZE) || id.equals(RATE) || id.equals(DNS) || id.equals(DATA_SAVER) || id.equals("cached_apps_freezer")
+        return developerSetting(id) || id.equals(DISPLAY_SIZE) || id.equals(RATE) || id.equals(DNS) || id.equals(DATA_SAVER) || id.equals(WIFI_LOG) || id.equals("cached_apps_freezer")
                 || id.startsWith(ANGLE) || id.startsWith(DRIVER) || id.startsWith(GAME) || id.startsWith(CUSTOM)
                 || id.startsWith(COMPAT) || id.startsWith(BACK) || id.startsWith(METERED) || id.startsWith(EXEMPT)
                 || id.startsWith(STANDBY) || id.startsWith(REMOVAL);
@@ -161,9 +203,22 @@ final class DeviceOptions {
         if (key.startsWith(REMOVAL)) return value.equals("removed") ? "Removed from this profile" : "Installed for this profile";
         if (key.equals("low_power_trigger_level")) return value.equals("null") || value.equals("0") ? "Off" : value + "%";
         if (key.equals("font_scale")) return value.equals("null") ? "Android default" : value + "×";
+        if (key.equals(ROTATION)) return value.matches("[0-3]") ? Integer.parseInt(value) * 90 + "°" : "Android default";
+        if (key.equals(STAY_AWAKE)) return stayAwake(value);
+        if (key.equals(WIFI_LOG)) return value.equals("1") ? "On" : "Off";
         if (key.equals("cached_apps_freezer")) return value.equals("null") || value.equals("device_default") ? "Android default" : title(value);
         if (toggle(key) != null) return value.equals("1") ? "On" : value.equals("0") ? "Off" : "Android default";
         return value;
     }
+    static String stayAwake(String value) {
+        if (!value.matches("[0-9]{1,2}")) return "Android default";
+        int mask = Integer.parseInt(value);
+        if (mask == 0) return "Off";
+        java.util.List<String> sources = new java.util.ArrayList<>();
+        String[] names = {"AC", "USB", "Wireless", "Dock"};
+        for (int bit = 0; bit < names.length; bit++) if ((mask & (1 << bit)) != 0) sources.add(names[bit]);
+        return sources.isEmpty() ? "Android default" : String.join(", ", sources);
+    }
+
     static String hz(String value) { return value.equals("null") || value.equals("0") ? "Default" : value + " Hz"; }
 }

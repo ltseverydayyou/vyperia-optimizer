@@ -461,7 +461,7 @@ final class TweakTools {
         ui.cardText(fonts, "Text size", DeviceOptions.description("font_scale", prior));
         ui.gap(fonts, 8);
         ui.push(fonts, ui.button("Choose text size", false, () -> {
-            if (!ui.needShell()) return;
+            if (!ui.needAccess("font_scale")) return;
             String[] names = {"85%", "100%", "115%", "130%", "150%"};
             String[] values = {".85", "1", "1.15", "1.30", "1.50"};
             ui.singles("Android text size", names, chosen -> apply("font_scale", "Text size", prior,
@@ -497,7 +497,7 @@ final class TweakTools {
             ui.cardText(card, option.name, option.summary);
             ui.gap(card, 8);
             ui.push(card, ui.button("Change · " + DeviceOptions.description(option.id, old), false, () -> {
-                if (!ui.needShell()) return;
+                if (!ui.needAccess(option.id)) return;
                 ui.singles(option.name, new String[]{"On", "Off", "Android default"},
                         pick -> apply(option.id, option.name, old, pick.equals("On") ? "1" : pick.equals("Off") ? "0" : "null", option.summary));
             }));
@@ -513,7 +513,7 @@ final class TweakTools {
     }
 
     private void apply(String key, String name, String before, String value, String detail) {
-        if (!ui.needShell()) return;
+        if (!ui.needAccess(key)) return;
         String current = name + " · " + DeviceOptions.description(key, value);
         ui.confirm("Apply setting?", current + (detail.isEmpty() ? "" : "\n\n" + detail) +
                 "\n\nRecovery saves the previous value.", "Apply", () -> {

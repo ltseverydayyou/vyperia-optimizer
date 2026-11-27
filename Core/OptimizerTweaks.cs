@@ -75,6 +75,31 @@ internal static partial class Catalog
         yield return Machine("visualstudio-telemetry", "Disable Visual Studio telemetry", Priv, "Opt out of the Visual Studio Customer Experience Improvement Program.",
             @"Software\Policies\Microsoft\VisualStudio\SQM", "OptIn", 0, "Restart Visual Studio");
 
+        yield return Machine("disable-widgets-policy", "Disable Widgets and news feed", Cleanup, "Disable the Windows 11 Widgets experience for all users on supported editions.", Policy + "Dsh", "AllowNewsAndInterests", 0, SignOut, 22000, managed: true);
+        yield return Machine("disable-lock-screen", "Skip the Windows lock screen", Desk, "Go directly to the sign-in screen when the Windows edition honors this policy. Authentication remains enabled.", Policy + "Personalization", "NoLockScreen", 1, SignOut, managed: true);
+        yield return Machine("disable-spotlight-lock", "Turn off lock-screen Spotlight", Cleanup, "Use the configured lock-screen image instead of Windows Spotlight where supported.", Policy + "CloudContent", "DisableWindowsSpotlightOnLockScreen", 1, SignOut, managed: true, enterprise: true);
+        yield return User("disable-mouse-acceleration", "Disable mouse acceleration", Gaming, "Use unaccelerated pointer movement with the Windows mouse-speed setting. Games using raw input may be unaffected.", @"Control Panel\Mouse", "MouseSpeed", "0", SignOut);
+        yield return Machine("edge-collections", "Disable Edge Collections", Browser, "Turn off the browser Collections feature on supported versions.", Edge, "EdgeCollectionsEnabled", 0, RestartEdge);
+        yield return Machine("edge-news-feed", "Disable Edge new-tab news feed", Browser, "Hide Microsoft content on the Edge new tab page where the policy applies.", Edge, "NewTabPageContentEnabled", 0, RestartEdge);
+        yield return Machine("edge-games-menu", "Disable Edge Games menu", Browser, "Hide the Edge browser games menu where supported.", Edge, "GamesMenuEnabled", 0, RestartEdge);
+        yield return Machine("firefox-studies", "Disable Firefox Studies", Browser, "Disable Mozilla's optional experiments and studies by enterprise policy.", @"Software\Policies\Mozilla\Firefox", "DisableFirefoxStudies", 1, "Restart Firefox");
+        yield return Machine("disable-activity-feed", "Disable Windows activity feed", Priv, "Disable supported activity-feed features across users.", Policy + "System", "EnableActivityFeed", 0, SignOut, managed: true);
+        yield return Machine("disable-location-policy", "Disable Windows location service access", Priv, "Block Windows location features by policy; maps and location-dependent apps may lose functionality.", Policy + "LocationAndSensors", "DisableLocation", 1, Reboot, managed: true);
+
+        yield return Service("retail-demo-service", "Disable Retail Demo service", "RetailDemo", "Disable the retail demonstration service on devices not used for showroom demos.");
+        yield return Service("remote-registry-service", "Disable Remote Registry", "RemoteRegistry", "Disable remote registry administration. Remote management tools that need it may stop working.");
+        yield return Service("maps-service", "Disable downloaded maps service", "MapsBroker", "Stop offline map management. Maps apps may lose offline functionality.");
+        yield return Service("geolocation-service", "Disable geolocation service", "lfsvc", "Stop Windows location services. Location-dependent apps may stop working.");
+        yield return Service("biometrics-service", "Disable Windows Biometric service", "WbioSrvc", "Disable fingerprint and face authentication support. Ensure you know another sign-in method.");
+        yield return Service("smartcard-service", "Disable Smart Card service", "SCardSvr", "Disable smart-card access. Do not use on devices requiring smart-card authentication.");
+        yield return Service("bluetooth-service", "Disable Bluetooth support", "bthserv", "Bluetooth devices may disconnect or fail to pair. Do not use with Bluetooth input devices.");
+        yield return Service("remote-desktop-service", "Disable Remote Desktop Services", "TermService", "Prevent remote desktop sessions. Do not use while relying on Remote Desktop.");
+        yield return Service("phone-service", "Disable Phone Service", "PhoneSvc", "Disable support for telephony-related Windows features.");
+        yield return Service("wallet-service", "Disable Wallet service", "WalletService", "Disable Windows wallet-related functions when present.");
+        yield return Service("windows-connect-now-service", "Disable Windows Connect Now", "wcncsvc", "Disable legacy WPS-based wireless configuration. Ordinary Wi-Fi remains available.");
+        yield return Service("work-folders-service", "Disable Work Folders", "workfolderssvc", "Disable corporate Work Folders synchronization.");
+        yield return Service("remote-access-auto-service", "Disable Remote Access Auto Connection Manager", "RasAuto", "Disable automatic dialing for legacy remote-access connections; some VPN setups may rely on it.");
+
         yield return Service("sysmain-service", "Disable SysMain (Superfetch)", "SysMain", "Stop Windows from preloading commonly used apps. App launch times can increase.");
         yield return Service("indexer-service", "Disable Windows Search indexing", "WSearch", "Stop the search indexer. File and Outlook searches can be slower or incomplete.");
         yield return Service("spooler-service", "Disable Print Spooler", "Spooler", "Disable printing, including virtual PDF printers, until the service is restored.");

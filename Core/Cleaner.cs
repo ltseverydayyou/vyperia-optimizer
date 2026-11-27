@@ -76,6 +76,12 @@ internal static class Cleaner
         yield return new("Windows", "User error reports", Path.Combine(local, @"Microsoft\Windows\WER"), null, false, false, false, "ReportArchive", "ReportQueue");
         yield return new("Windows", "System error reports", Path.Combine(common, @"Microsoft\Windows\WER"), null, false, true, false, "ReportArchive", "ReportQueue");
         yield return new("Windows", "DirectX shader cache", Path.Combine(local, "D3DSCache"), null, false, false, false, "");
+        yield return new("Windows", "Thumbnail cache (7+ days)", Path.Combine(local, @"Microsoft\Windows\Explorer"), null, false, false, true, "thumbcache_*.db");
+        yield return new("GPU caches", "NVIDIA DirectX shader cache", Path.Combine(local, @"NVIDIA\DXCache"), null, false, false, true, "");
+        yield return new("GPU caches", "NVIDIA OpenGL shader cache", Path.Combine(local, @"NVIDIA\GLCache"), null, false, false, true, "");
+        yield return new("GPU caches", "AMD DirectX shader cache", Path.Combine(local, @"AMD\DxCache"), null, false, false, true, "");
+        yield return new("GPU caches", "AMD Vulkan shader cache", Path.Combine(local, @"AMD\VkCache"), null, false, false, true, "");
+        yield return new("GPU caches", "Intel shader cache", Path.Combine(local, @"Intel\ShaderCache"), null, false, false, true, "");
         yield return new("Windows", "Recycle Bin", "", null, false, false, false);
         yield return new("Internet Explorer", "Legacy Windows web cache", Path.Combine(local, @"Microsoft\Windows\INetCache"), null, false, false, false, "");
 
@@ -147,6 +153,12 @@ internal static class Cleaner
     {
         foreach (string name in category.Paths)
         {
+            if (name == "thumbcache_*.db")
+            {
+                foreach (var file in Directory.EnumerateFiles(category.Root, name, SearchOption.TopDirectoryOnly))
+                    yield return file;
+                continue;
+            }
             if (!name.StartsWith("*\\", StringComparison.Ordinal))
             {
                 yield return Path.Combine(category.Root, name);

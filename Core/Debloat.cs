@@ -86,11 +86,27 @@ internal static class Debloat
     public static Task<ProvisionedPackage[]> ScanProvisioned() => WindowsTools.Query<ProvisionedPackage[]>(
         "$items = @(Get-AppxProvisionedPackage -Online | Select-Object DisplayName,PackageName); ConvertTo-Json -InputObject $items -Compress");
 
+    private static readonly HashSet<string> ShortNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ACGMediaPlayer", "Asphalt8Airborne", "AutodeskSketchBook", "CaesarsSlotsFreeCasino",
+        "COOKINGFEVER", "DisneyMagicKingdoms", "DrawboardPDF", "Duolingo-LearnLanguagesforFree",
+        "FarmVille2CountryEscape", "Flipboard", "HiddenCity", "iHeartRadio", "LinkedInforWindows",
+        "MarchofEmpires", "NYTCrossword", "OneCalendar", "PandoraMediaInc", "PhototasticCollage",
+        "PicsArt-PhotoStudio", "PolarrPhotoEditorAcademicEdition", "SlingTV", "TuneInRadio", "WinZipUniversal"
+    };
+
+    public static bool Matches(StoreApp app, string name) => app.Packages.Any(id =>
+        id.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+        ShortNames.Contains(id) && name.EndsWith("." + id, StringComparison.OrdinalIgnoreCase));
+
+    private static string PsNames(StoreApp app) => PsArray(app.Packages);
+    private static string PsSuffixes(StoreApp app) => PsArray(app.Packages.Where(ShortNames.Contains).Select(x => "." + x));
+
     public static PackageInfo[] Installed(StoreApp app, IEnumerable<PackageInfo> inventory) =>
-        inventory.Where(p => app.Packages.Contains(p.Name, StringComparer.OrdinalIgnoreCase)).ToArray();
+        inventory.Where(p => Matches(app, p.Name)).ToArray();
 
     public static bool CanRemove(StoreApp app, PackageInfo[] chosen) => Apps.Contains(app) && chosen.Length != 0 &&
-        chosen.All(p => !p.NonRemovable && app.Packages.Contains(p.Name, StringComparer.OrdinalIgnoreCase));
+        chosen.All(p => !p.NonRemovable && Matches(app, p.Name));
 
     public static Task<OpResult[]> RemoveApps(IReadOnlyList<(StoreApp App, PackageInfo[] Items)> picks)
     {
@@ -98,16 +114,21 @@ internal static class Debloat
         foreach (var row in picks)
         {
             if (!CanRemove(row.App, row.Items)) throw new InvalidOperationException("Review this app against the current scan.");
-            input.Append("[pscustomobject]@{Id=").Append(Quote(row.App.Id)).Append(";Names=").Append(PsArray(row.App.Packages))
+            input.Append("[pscustomobject]@{Id=").Append(Quote(row.App.Id)).Append(";Names=").Append(PsNames(row.App)).Append(";Suffixes=").Append(PsSuffixes(row.App))
                 .Append(";Full=").Append(PsArray(row.Items.Select(p => p.FullName))).Append("};");
         }
         input.Append("); ");
         return WindowsTools.Query<OpResult[]>(input.ToString() + @"
 $local = @(" + CurrentApps + @")
+function Test-AppName($name, $row) {
+    if ($row.Names -contains $name) { return $true }
+    foreach ($suffix in $row.Suffixes) { if ($name.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
+    return $false
+}
 $out = @(foreach($row in $rows) {
     $changed=$false
     try {
-        $entries=@($local | Where-Object { $row.Names -contains $_.Name })
+        $entries=@($local | Where-Object { (Test-AppName $_.Name $row) })
         if ($entries.Count -ne $row.Full.Count -or @($entries | Where-Object { $row.Full -notcontains $_.PackageFullName }).Count -gt 0) {
             throw 'The installed package changed. Refresh the list and try again.'
         }
@@ -119,7 +140,7 @@ $out = @(foreach($row in $rows) {
                 $changed=$true
             }
         }
-        if (" + CurrentApps + @" | Where-Object { $row.Names -contains $_.Name }) { throw 'Windows still reports an installed package.' }
+        if (" + CurrentApps + @" | Where-Object { (Test-AppName $_.Name $row) }) { throw 'Windows still reports an installed package.' }
         [pscustomobject]@{Id=$row.Id;Status='Removed';Error='';Changed=$changed}
     } catch {
         [pscustomobject]@{Id=$row.Id;Status='Failed';Error=$_.Exception.Message;Changed=$changed}
@@ -131,12 +152,12 @@ ConvertTo-Json -InputObject $out -Compress", Math.Max(90, picks.Count * 12));
     public static async Task RegisterApp(StoreApp app, IEnumerable<string> families)
     {
         if (!Apps.Contains(app)) throw new InvalidOperationException("This app is outside the catalog.");
-        var names = families.Where(f => app.Packages.Any(id =>
+        var names = families.Where(f =>
         {
-            string prefix = id + "_";
-            return f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && f.Length == prefix.Length + 13 &&
-                f.Substring(prefix.Length).All(ch => ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9');
-        })).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            int split = f.LastIndexOf('_');
+            return split > 0 && f.Length == split + 14 && Matches(app, f.Substring(0, split)) &&
+                f.Substring(split + 1).All(ch => ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9');
+        }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (names.Length == 0) throw new InvalidOperationException("Use the Microsoft Store link to reinstall this app.");
         string script = "$families = " + PsArray(names) + @"
 $before = @(" + CurrentApps + @" | Select-Object -ExpandProperty PackageFamilyName)
@@ -160,18 +181,23 @@ if ($families | Where-Object { $after -notcontains $_ }) {
         foreach (var row in picks)
         {
             if (!Apps.Contains(row.App) || row.Items.Length == 0 ||
-                row.Items.Any(p => !row.App.Packages.Contains(p.DisplayName, StringComparer.OrdinalIgnoreCase)))
+                row.Items.Any(p => !Matches(row.App, p.DisplayName)))
                 throw new InvalidOperationException("Review the list of provisioned apps.");
-            input.Append("[pscustomobject]@{Id=").Append(Quote(row.App.Id)).Append(";Names=").Append(PsArray(row.App.Packages))
+            input.Append("[pscustomobject]@{Id=").Append(Quote(row.App.Id)).Append(";Names=").Append(PsNames(row.App)).Append(";Suffixes=").Append(PsSuffixes(row.App))
                 .Append(";Full=").Append(PsArray(row.Items.Select(p => p.PackageName))).Append("};");
         }
         input.Append("); ");
         return WindowsTools.Query<OpResult[]>(input.ToString() + @"
 $local = @(Get-AppxProvisionedPackage -Online)
+function Test-AppName($name, $row) {
+    if ($row.Names -contains $name) { return $true }
+    foreach ($suffix in $row.Suffixes) { if ($name.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
+    return $false
+}
 $out = @(foreach ($row in $rows) {
     $changed=$false
     try {
-        $entries=@($local | Where-Object { $row.Names -contains $_.DisplayName })
+        $entries=@($local | Where-Object { (Test-AppName $_.DisplayName $row) })
         if ($entries.Count -ne $row.Full.Count -or @($entries | Where-Object { $row.Full -notcontains $_.PackageName }).Count -gt 0) {
             throw 'The provisioned package changed. Scan again before removing it.'
         }
@@ -179,7 +205,7 @@ $out = @(foreach ($row in $rows) {
             Remove-AppxProvisionedPackage -Online -PackageName $item.PackageName -ErrorAction Stop | Out-Null
             $changed=$true
         }
-        if (Get-AppxProvisionedPackage -Online | Where-Object { $row.Names -contains $_.DisplayName }) {
+        if (Get-AppxProvisionedPackage -Online | Where-Object { (Test-AppName $_.DisplayName $row) }) {
             throw 'Windows still reports the package as provisioned.'
         }
         [pscustomobject]@{Id=$row.Id;Status='Removed';Error='';Changed=$changed}
@@ -212,6 +238,38 @@ internal static class WindowsFeatures
 {
     public static readonly OptionalFeature[] Items =
     {
+        new("Recall", "Recall", "Windows Recall optional feature. Disabling it may remove existing snapshots."),
+        new("Microsoft-Hyper-V-All", "Hyper-V", "Virtual machines and Hyper-V platform. WSL2, virtualization tools and security features may depend on it."),
+        new("VirtualMachinePlatform", "Virtual Machine Platform", "Required by WSL2 and some virtualized environments."),
+        new("HypervisorPlatform", "Windows Hypervisor Platform", "Used by some virtualization applications and emulators."),
+        new("Containers", "Windows Containers", "Windows container support; container tools may depend on it."),
+        new("NetFx3", ".NET Framework 3.5", "Legacy .NET applications may require this runtime."),
+        new("IIS-WebServerRole", "Internet Information Services", "Windows web-server features. Local development and hosting may depend on it."),
+        new("IIS-FTPServer", "IIS FTP Server", "FTP server components; websites and services may depend on it."),
+        new("WCF-HTTP-Activation45", "WCF HTTP Activation", "HTTP activation for .NET Framework services."),
+        new("WCF-TCP-Activation45", "WCF TCP Activation", "TCP activation for .NET Framework services."),
+        new("MSMQ-Server", "Microsoft Message Queuing", "Legacy application messaging; enterprise applications may depend on it."),
+        new("MediaPlayback", "Media playback", "Legacy Windows media components; playback may be affected."),
+        new("SMBDirect", "SMB Direct", "RDMA network file sharing support for compatible network adapters."),
+        new("Client-ProjFS", "Projected File System", "Support for applications using projected file systems."),
+        new("DataCenterBridging", "Data Center Bridging", "Advanced Ethernet traffic and storage network management."),
+        new("DirectoryServices-ADAM-Client", "Active Directory Lightweight Directory Services", "Directory service used by some business and developer applications."),
+        new("ServicesForNFS-ClientOnly", "Services for NFS", "Network File System support."),
+        new("Windows-Identity-Foundation", "Windows Identity Foundation", "Legacy authentication framework for compatible applications."),
+        new("Microsoft.Windows.MSPaint~~~~", "Classic Paint capability", "Legacy Paint component.", true),
+        new("Microsoft.Windows.PowerShell.ISE~~~~", "PowerShell ISE", "Integrated scripting environment for Windows PowerShell.", true),
+        new("Microsoft.Windows.WMI.Tools~~~~", "WMI management tools", "Legacy WMI management tools.", true),
+        new("Rsat.ActiveDirectory.DS-LDS.Tools~~~~", "RSAT Active Directory tools", "Remote administration tools for Active Directory.", true),
+        new("Rsat.Dns.Tools~~~~", "RSAT DNS tools", "Remote DNS server administration.", true),
+        new("Rsat.DHCP.Tools~~~~", "RSAT DHCP tools", "Remote DHCP server administration.", true),
+        new("Rsat.GroupPolicy.Management.Tools~~~~", "RSAT Group Policy tools", "Group Policy management tools.", true),
+        new("Rsat.ServerManager.Tools~~~~", "RSAT Server Manager", "Remote Windows Server administration.", true),
+        new("Rsat.FileServices.Tools~~~~", "RSAT File Services", "Remote file services administration.", true),
+        new("Rsat.FailoverCluster.Management.Tools~~~~", "RSAT Failover Clustering", "Remote cluster administration.", true),
+        new("Rsat.RemoteDesktop.Services.Tools~~~~", "RSAT Remote Desktop tools", "Remote Desktop Services administration.", true),
+        new("Browser.InternetExplorer~~~~", "Internet Explorer legacy capability", "Legacy browser component when available.", true),
+        new("Hello.Face~~~~", "Windows Hello Face", "Facial sign-in support. Ensure another sign-in method is available.", true),
+        new("App.WirelessDisplay.Connect~~~~", "Wireless Display", "Miracast receiver and wireless display support.", true),
         new("App.StepsRecorder~~~", "Steps Recorder", "The legacy troubleshooting tool records screenshots and actions.", true),
         new("Print.Fax.Scan~~~", "Windows Fax and Scan", "The legacy interface for fax and scan devices.", true),
         new("MathRecognizer~~~", "Math Recognizer", "Handwritten mathematics recognition.", true),

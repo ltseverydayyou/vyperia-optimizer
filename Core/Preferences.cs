@@ -21,6 +21,7 @@ internal sealed class Preferences
     [DataMember] public bool StartInTray { get; set; } = true;
     [DataMember] public Guid SignInPlan { get; set; }
     [DataMember] public string SignInPreset { get; set; } = "";
+    [DataMember] public List<string> KeptApps { get; set; } = new();
     [DataMember] public List<AppResolution> ResolutionProfiles { get; set; } = new();
 
     [OnDeserializing]
@@ -32,6 +33,7 @@ internal sealed class Preferences
         StartInTray = true;
         SignInPreset = "";
         ResolutionProfiles = new List<AppResolution>();
+        KeptApps = new List<string>();
     }
 
     public Preferences Copy() => (Preferences)MemberwiseClone();
@@ -44,6 +46,7 @@ internal sealed class Preferences
             using var stream = File.OpenRead(path);
             var saved = WindowsTools.ReadJson<Preferences>(stream);
             saved.Theme ??= "Purple";
+            saved.KeptApps ??= new List<string>();
             saved.SignInPreset ??= "";
             saved.ResolutionProfiles = saved.ResolutionProfiles?.Where(row => row?.Path is string path && Catalog.IsGpuPath(path))
                 .ToList() ?? new List<AppResolution>();

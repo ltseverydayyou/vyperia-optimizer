@@ -13,7 +13,7 @@ The Android app supports Android 8.0 and later. It offers optional Shizuku acces
 ## Windows features
 
 - **Windows tweaks and six presets** for gaming, privacy, browsers, and File Explorer. Includes the classic Windows 11 right-click menu, Explorer thumbnails and tooltips, and shortcut naming. Search the catalog and restore original values from Recovery.
-- **150 debloat entries** covering optional Windows apps, promoted software, and manufacturer utilities. The current-user and installed-package views show local app icons. Review selected catalog apps before uninstalling. Use Reinstall to register a remaining package or open Microsoft Store.
+- **186 debloat entries** covering optional Windows apps, promoted software, and manufacturer utilities. The current-user and installed-package views show local app icons. Review selected catalog apps before uninstalling. Keep selections persist across restarts and exclude apps from bulk selection. The Desktop programs tab lists registered Win32/MSI programs, with a guided uninstall and leftover-cleanup workflow, supported silent uninstall, and separate Keep controls. Use Reinstall to register a remaining package or open Microsoft Store.
 - **Windows provisioning** controls for packages Windows preinstalls when new accounts are created.
 - **26 optional feature entries** using Windows servicing to disable or restore components where available.
 - **Power plans** for Balanced, Power Saver, High Performance, and Ultimate Performance where Windows exposes their templates. Edit screen and sleep timers, AC and battery power modes, and per-app GPU preferences.
@@ -25,7 +25,7 @@ The Android app supports Android 8.0 and later. It offers optional Shizuku acces
 - **Update checker** for new versions and refreshed builds published to this project. Open the release page to review and download updates.
 - **Startup manager** with app icons, search, source and status filters, current and all-user Run keys, startup folders, Task Manager approval states, state backup and import, and Recovery for removed entries.
 - **App downloader** with 110 WinGet packages, installer download or installation, architecture selection, and a destination folder.
-- **Cleaner** with a file-by-file preview of temporary files, crash reports, selected browser caches and profile data, shader cache, and Recycle Bin contents.
+- **Cleaner** with a file-by-file preview of temporary files, crash reports, selected browser caches and profile data, shader caches from NVIDIA, AMD and Intel, thumbnail databases, and Recycle Bin contents.
 - **Network and Hosts** with custom or preset IPv4 and IPv6 DNS per adapter, a ping test, DNS-cache clearing, and a hosts-file editor with backup.
 - **Diagnostics** for file locks, physical disk and process I/O, and hardware reports you can copy or save.
 - **Registry repair and integration** for common local restrictions, Windows Firewall, environment variables, and a desktop context menu shortcut.
@@ -60,7 +60,15 @@ The downloader uses Microsoft App Installer's Windows Package Manager. Availabil
 
 The Cleaner previews what will be deleted. Browser sessions, passwords, cookies, and the Recycle Bin require an explicit selection. Use Firefox's own history controls to preserve bookmarks.
 
+### Expanded Windows optimization
+
+The Windows 1.1.0 catalog includes app-permission policies, browser privacy and feature controls (including Brave), optional service startup changes, advanced graphics troubleshooting, device companion app control, and optional Windows feature management with search and status filtering. Changes use the original-value recovery journal where supported. No hardware-dependent performance gain is guaranteed. App removal and optional feature changes may require independent recovery or reinstall.
+
+Additional reference material: [WinUtil tweak catalog](https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json), [Hone optimization categories](https://support.hone.gg/hc/en-gb/articles/4758238924959-Recommended-Optimizations-to-Use), [Microsoft app privacy policies](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy), [Microsoft Windows AI policies](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowsai), and [Win11Debloat app catalog](https://github.com/Raphire/Win11Debloat/blob/master/Config/Apps.json).
+
 ### Debloat and recovery
+
+Catalog matching supports explicitly listed legacy package-name suffixes, with a second Windows inventory check before removal. Desktop uninstall uses the registered vendor/MSI engine and waits for its exit. The uninstaller verifies the program is no longer registered before enabling leftover cleanup. Exact product-name folders and registry keys are previewed and require explicit selection; files are quarantined, registry keys exported, and backups can be reviewed or permanently deleted. Verified stale non-MSI registrations can be backed up and removed. Cleanup is conservative: shared folders, ambiguous product matches, links, cross-drive folder moves, and inaccessible items may be skipped. No bulk desktop uninstall is performed.
 
 Removing an app may remove its local data. Reinstall availability depends on Windows and Microsoft Store. Removing provisioning affects future accounts and requires the original packages and any dependencies or licenses to reverse.
 

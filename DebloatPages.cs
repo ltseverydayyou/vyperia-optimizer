@@ -14,6 +14,7 @@ public partial class MainWindow
     private const string NewUsersPage = "New accounts";
     private const string ComponentsPage = "Windows features";
     private const string RemovedPage = "Reinstall";
+    private const string DesktopAppsPage = "Desktop programs";
     private const string InventoryPage = "Installed packages";
 
     private readonly HashSet<StoreApp> appPicks = new();
@@ -32,6 +33,7 @@ public partial class MainWindow
 
     private bool DebloatNeedsScan => debloatTab switch
     {
+        DesktopAppsPage => !scannedDesktop,
         NewUsersPage => admin && !scannedProvision,
         ComponentsPage => admin && !scannedFeatures,
         _ => !scannedApps
@@ -41,6 +43,11 @@ public partial class MainWindow
     {
         switch (debloatTab)
         {
+            case DesktopAppsPage:
+                try { desktopApps = await Task.Run(DesktopPrograms.Scan); desktopError = null; }
+                catch (Exception e) { desktopError = e.Message; }
+                scannedDesktop = true;
+                break;
             case NewUsersPage:
                 if (!admin) break;
                 try { provisioned = await Debloat.ScanProvisioned(); provisionError = null; }
@@ -65,7 +72,7 @@ public partial class MainWindow
     {
         Heading("Windows debloat", "Review installed apps, default apps for new accounts, and optional Windows features.");
         var tabs = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-        foreach (string name in new[] { CurrentAppsPage, NewUsersPage, ComponentsPage, RemovedPage, InventoryPage })
+        foreach (string name in new[] { CurrentAppsPage, DesktopAppsPage, NewUsersPage, ComponentsPage, RemovedPage, InventoryPage })
         {
             var tab = ButtonOf(name, () =>
             {
@@ -80,6 +87,7 @@ public partial class MainWindow
         Page.Children.Add(tabs);
         switch (debloatTab)
         {
+            case DesktopAppsPage: ShowDesktopPrograms(); break;
             case InventoryPage: ShowPackageInventory(); break;
             case NewUsersPage: ShowProvisioned(); break;
             case ComponentsPage: ShowFeatures(); break;
@@ -109,7 +117,7 @@ public partial class MainWindow
 
         var catalog = Debloat.Apps.Select(app => (App: app, Items: Debloat.Installed(app, inventory))).ToArray();
         var allowed = new HashSet<StoreApp>(catalog.Where(row => Debloat.CanRemove(row.App, row.Items)).Select(row => row.App));
-        appPicks.RemoveWhere(app => !allowed.Contains(app));
+        appPicks.RemoveWhere(app => !allowed.Contains(app) || IsKept(app.Id));
         if (state.RecoveryError is string err) Notice(err, "Danger");
 
         var wall = new StackPanel();
@@ -154,10 +162,10 @@ public partial class MainWindow
 
         var recommend = ButtonOf("Select recommended", () =>
         {
-            foreach (var app in allowed.Where(app => app.Recommended)) appPicks.Add(app);
+            foreach (var app in allowed.Where(app => app.Recommended && !IsKept(app.Id))) appPicks.Add(app);
             Draw();
         });
-        recommend.IsEnabled = allowed.Any(app => app.Recommended) && state.RecoveryError is null;
+        recommend.IsEnabled = allowed.Any(app => app.Recommended && !IsKept(app.Id)) && state.RecoveryError is null;
         Full(Split(sum, Buttons(recommend, select, clear, review)));
         Page.Children.Add(wall);
         Page.Children.Add(pager);
@@ -170,7 +178,7 @@ public partial class MainWindow
         clear.Click += (_, _) => { appPicks.Clear(); Draw(); };
         select.Click += (_, _) =>
         {
-            foreach (var match in catalog.Where(row => MatchesFilter(row) && allowed.Contains(row.App))) appPicks.Add(match.App);
+            foreach (var match in catalog.Where(row => MatchesFilter(row) && allowed.Contains(row.App) && !IsKept(row.App.Id))) appPicks.Add(match.App);
             Draw();
         };
         prev.Click += (_, _) => { appPage--; Draw(); Scroll.ScrollToTop(); };
@@ -199,7 +207,7 @@ public partial class MainWindow
             UpdateSummary();
             wall.Children.Clear();
             var matches = catalog.Where(MatchesFilter).ToArray();
-            select.IsEnabled = state.RecoveryError is null && matches.Any(row => allowed.Contains(row.App));
+            select.IsEnabled = state.RecoveryError is null && matches.Any(row => allowed.Contains(row.App) && !IsKept(row.App.Id));
             appPage = Math.Max(0, Math.Min(appPage, (matches.Length - 1) / pageSize));
             int offset = appPage * pageSize;
             range.Text = matches.Length == 0 ? "" : $"{offset + 1}–{Math.Min(offset + pageSize, matches.Length)} of {matches.Length} apps";
@@ -219,8 +227,8 @@ public partial class MainWindow
                         else appPicks.Remove(app);
                         UpdateSummary();
                     }, "Select for removal");
-                    pick.IsEnabled = state.RecoveryError is null;
-                    action = pick;
+                    pick.IsEnabled = state.RecoveryError is null && !IsKept(app.Id);
+                    action = KeepControls(app.Id, pick);
                 }
                 else if (!installedHere) action = StoreLink(app, "Find in Store");
                 string badge = app.Category + (app.Recommended ? "  ·  Recommended" : "") +
@@ -237,7 +245,7 @@ public partial class MainWindow
 
     private Task RemoveSelected((StoreApp App, PackageInfo[] Items)[] catalog)
     {
-        var picks = catalog.Where(row => appPicks.Contains(row.App) && Debloat.CanRemove(row.App, row.Items)).ToArray();
+        var picks = catalog.Where(row => appPicks.Contains(row.App) && !IsKept(row.App.Id) && Debloat.CanRemove(row.App, row.Items)).ToArray();
         string title = picks.Length == 1 ? "Uninstall this app?" : $"Uninstall {picks.Length} apps?";
         if (picks.Length == 0 || !Confirm(title,
             "Only this Windows account is affected. App data may be removed. The Reinstall tab keeps package recovery links.",
@@ -270,9 +278,9 @@ public partial class MainWindow
             return;
         }
         var rows = Debloat.Apps.Select(app => (App: app, Items: provisioned
-            .Where(p => app.Packages.Contains(p.DisplayName, StringComparer.OrdinalIgnoreCase)).ToArray()))
+            .Where(p => Debloat.Matches(app, p.DisplayName)).ToArray()))
             .Where(row => row.Items.Length != 0).ToArray();
-        provisionPicks.RemoveWhere(app => !rows.Any(row => row.App == app));
+        provisionPicks.RemoveWhere(app => IsKept(app.Id) || !rows.Any(row => row.App == app));
         var list = new StackPanel();
         var sum = Text("", 12, "Muted");
         sum.VerticalAlignment = VerticalAlignment.Center;
@@ -295,19 +303,19 @@ public partial class MainWindow
             UpdateSummary();
             foreach (var row in rows)
                 DebloatRow(list, row.App.Name, row.App.Description, row.App.Category + "  ·  Provisioned",
-                    DebloatCheck(row.App.Name, provisionPicks.Contains(row.App), value =>
+                    KeepControls(row.App.Id, DebloatCheck(row.App.Name, provisionPicks.Contains(row.App), value =>
                     {
-                        if (value) provisionPicks.Add(row.App);
+                        if (value && !IsKept(row.App.Id)) provisionPicks.Add(row.App);
                         else provisionPicks.Remove(row.App);
                         UpdateSummary();
-                    }, "Select"));
+                    }, "Select")));
             if (rows.Length == 0) Notice("No apps from the debloat catalog are staged for new accounts.", parent: list);
         }
     }
 
     private Task RemoveProvisioned((StoreApp App, ProvisionedPackage[] Items)[] catalog)
     {
-        var picks = catalog.Where(row => provisionPicks.Contains(row.App)).ToArray();
+        var picks = catalog.Where(row => provisionPicks.Contains(row.App) && !IsKept(row.App.Id)).ToArray();
         if (picks.Length == 0 || !Confirm("Remove provisioning for new accounts?",
             "Windows will stop preinstalling these apps for new accounts. Restoring provisioning requires the original packages and any dependencies or licenses.",
             picks.Select(row => row.App.Name), "Remove provisioning", "box")) return Task.CompletedTask;
@@ -340,33 +348,53 @@ public partial class MainWindow
         featurePicks.RemoveWhere(id => !items.Any(row => row.State.Id == id && WindowsFeatures.Enabled(row.State)));
         var sum = Text("", 12, "Muted");
         sum.VerticalAlignment = VerticalAlignment.Center;
+        var list = new StackPanel();
         var button = ButtonOf("Review disable", () => _ = ChangeFeatures(items.Where(row => featurePicks.Contains(row.State.Id)).ToArray(), false), "Primary");
-        Full(Split(sum, button));
-        UpdateSummary();
-        foreach (var row in items)
+        var clear = ButtonOf("Clear", null);
+        clear.Click += (_, _) => { featurePicks.Clear(); Draw(); };
+        var search = SearchField(SearchBox("Search Windows features", featureQuery, value => { featureQuery = value; Draw(); }), "Search Windows features");
+        var filterBox = new ComboBox { Width = 145, ItemsSource = new[] { "All features", "Enabled", "Disabled" }, SelectedItem = featureFilter };
+        filterBox.SelectionChanged += (_, _) => { featureFilter = filterBox.SelectedItem as string ?? "All features"; Draw(); };
+        Page.Children.Add(Split(filterBox, search));
+        Full(Split(sum, Buttons(clear, button)));
+        Page.Children.Add(list);
+        Draw();
+
+        void Draw()
         {
-            FrameworkElement? action = null;
-            if (WindowsFeatures.Enabled(row.State))
-                action = DebloatCheck(row.Feature.Name, featurePicks.Contains(row.State.Id), value =>
-                {
-                    if (value) featurePicks.Add(row.State.Id);
-                    else featurePicks.Remove(row.State.Id);
-                    UpdateSummary();
-                }, "Select to disable");
-            else if (WindowsFeatures.Disabled(row.State) && row.Feature.Id != "SMB1Protocol" && row.Feature.Id != "MicrosoftWindowsPowerShellV2Root")
-                action = ButtonOf("Enable", () => _ = ChangeFeatures(new[] { row }, true));
-            string status = WindowsFeatures.Enabled(row.State) ? "Enabled" :
-                WindowsFeatures.Disabled(row.State) ? "Disabled" : row.State.State;
-            DebloatRow(Page, row.Feature.Name, row.Feature.Description,
-                (row.Feature.Capability ? "Optional capability" : "Windows component") + "  ·  " + status, action, row.State.Id);
+            list.Children.Clear();
+            foreach (var row in items.Where(row =>
+                Contains(row.Feature.Name + " " + row.Feature.Description + " " + row.State.Id, featureQuery) &&
+                (featureFilter == "All features" || (featureFilter == "Enabled" ? WindowsFeatures.Enabled(row.State) : WindowsFeatures.Disabled(row.State)))))
+            {
+                FrameworkElement? action = null;
+                if (WindowsFeatures.Enabled(row.State))
+                    action = DebloatCheck(row.Feature.Name, featurePicks.Contains(row.State.Id), value =>
+                    {
+                        if (value) featurePicks.Add(row.State.Id);
+                        else featurePicks.Remove(row.State.Id);
+                        UpdateSummary();
+                    }, "Select to disable");
+                else if (WindowsFeatures.Disabled(row.State) && row.Feature.Id != "SMB1Protocol" && row.Feature.Id != "MicrosoftWindowsPowerShellV2Root")
+                    action = ButtonOf("Enable", () => _ = ChangeFeatures(new[] { row }, true));
+                string status = WindowsFeatures.Enabled(row.State) ? "Enabled" :
+                    WindowsFeatures.Disabled(row.State) ? "Disabled" : row.State.State;
+                DebloatRow(list, row.Feature.Name, row.Feature.Description,
+                    (row.Feature.Capability ? "Optional capability" : "Windows component") + "  ·  " + status, action, row.State.Id);
+            }
+            if (list.Children.Count == 0) Notice("No matching Windows features.", parent: list);
+            UpdateSummary();
         }
 
         void UpdateSummary()
         {
             sum.Text = $"{featurePicks.Count} selected  ·  {items.Count(row => WindowsFeatures.Enabled(row.State))} enabled";
-            button.IsEnabled = featurePicks.Count != 0;
+            clear.IsEnabled = button.IsEnabled = featurePicks.Count != 0;
         }
     }
+
+    private string featureQuery = "";
+    private string featureFilter = "All features";
 
     private Task ChangeFeatures((OptionalFeature Feature, FeatureState State)[] picks, bool enable)
     {
@@ -493,7 +521,7 @@ public partial class MainWindow
             list.Children.Clear();
             var matches = inventory.GroupBy(item => item.Family, StringComparer.OrdinalIgnoreCase)
                 .Select(group => new { Item = group.First(), Icon = group.Select(item => item.Icon).FirstOrDefault(icon => icon is not null), Protected = group.Any(item => item.NonRemovable) })
-                .Select(row => new { Row = row, App = Debloat.Apps.FirstOrDefault(a => a.Packages.Contains(row.Item.Name, StringComparer.OrdinalIgnoreCase)) })
+                .Select(row => new { Row = row, App = Debloat.Apps.FirstOrDefault(a => Debloat.Matches(a, row.Item.Name)) })
                 .Where(row => Contains((row.App?.Name ?? row.Row.Item.DisplayName) + " " + row.Row.Item.Family, inventoryQuery))
                 .OrderBy(row => row.App?.Name ?? row.Row.Item.DisplayName ?? row.Row.Item.Name);
             foreach (var item in matches)

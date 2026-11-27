@@ -341,7 +341,7 @@ internal static partial class Catalog
             Adv, "Start_TrackDocs", 0, 1, "Windows may clear recent history")
     };
 
-    public static Tweak[] Tweaks { get; } = BaseTweaks.Concat(ExtraTweaks()).Concat(ExplorerTweaks()).Concat(OptimizerTweaks()).ToArray();
+    public static Tweak[] Tweaks { get; } = BaseTweaks.Concat(ExtraTweaks()).Concat(ExplorerTweaks()).Concat(OptimizerTweaks()).Concat(AdvancedTweaks()).ToArray();
 
     private static Tweak Reg(string id, string name, string cat, string desc, string path, string key, int target, int reverse,
         string? note = null, int min = 0) => new(new UserRegistry(id, name, path, key), cat, desc, target, reverse, note, min);

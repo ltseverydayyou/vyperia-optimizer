@@ -122,6 +122,50 @@
     ]
   },
   {
+    "Id": "Microsoft.Bing",
+    "Name": "Bing app",
+    "Description": "Legacy Bing application.",
+    "Search": "Bing app",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Bing"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingDictionary",
+    "Name": "Bing Dictionary",
+    "Description": "Legacy dictionary application.",
+    "Search": "Bing Dictionary",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.BingDictionary"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingMaps",
+    "Name": "Bing Maps",
+    "Description": "Legacy Maps package.",
+    "Search": "Bing Maps",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.BingMaps"
+    ]
+  },
+  {
+    "Id": "Microsoft.BingSearch",
+    "Name": "Bing Search",
+    "Description": "Bing search integration; removing it may change search features.",
+    "Search": "Bing Search",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.BingSearch"
+    ]
+  },
+  {
     "Id": "king.com.BubbleWitch3Saga",
     "Name": "Bubble Witch 3 Saga",
     "Description": "Third-party Microsoft Store app.",
@@ -185,6 +229,17 @@
     "Recommended": false,
     "AppIds": [
       "Clipchamp.Clipchamp"
+    ]
+  },
+  {
+    "Id": "MicrosoftCorporationII.MicrosoftClipchamp",
+    "Name": "Clipchamp (alternate package)",
+    "Description": "Video editor.",
+    "Search": "Clipchamp (alternate package)",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "MicrosoftCorporationII.MicrosoftClipchamp"
     ]
   },
   {
@@ -296,7 +351,8 @@
     "Category": "Windows apps",
     "Recommended": false,
     "AppIds": [
-      "Microsoft.Windows.DevHome"
+      "Microsoft.Windows.DevHome",
+      "Microsoft.DevHome"
     ]
   },
   {
@@ -399,6 +455,17 @@
     ]
   },
   {
+    "Id": "Microsoft.GamingServices",
+    "Name": "Gaming Services",
+    "Description": "Required by many Microsoft Store and Xbox PC games.",
+    "Search": "Gaming Services",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.GamingServices"
+    ]
+  },
+  {
     "Id": "Microsoft.GetHelp",
     "Name": "Get Help",
     "Description": "Microsoft’s support and guided troubleshooting app.",
@@ -418,6 +485,17 @@
     "Recommended": true,
     "AppIds": [
       "Microsoft.Getstarted"
+    ]
+  },
+  {
+    "Id": "Microsoft.GroupMe10",
+    "Name": "GroupMe",
+    "Description": "Microsoft group messaging app.",
+    "Search": "GroupMe",
+    "Category": "Social apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.GroupMe10"
     ]
   },
   {
@@ -681,7 +759,8 @@
     "Category": "Promoted apps",
     "Recommended": false,
     "AppIds": [
-      "iHeartRadio"
+      "iHeartRadio",
+      "ClearChannelRadioDigital.iHeartRadio"
     ]
   },
   {
@@ -828,6 +907,61 @@
     ]
   },
   {
+    "Id": "Microsoft.MicrosoftEdge.Stable",
+    "Name": "Microsoft Edge (packaged)",
+    "Description": "Browser; availability for removal depends on Windows region and servicing.",
+    "Search": "Microsoft Edge (packaged)",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftEdge.Stable"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftJackpot",
+    "Name": "Microsoft Jackpot",
+    "Description": "Legacy casual game.",
+    "Search": "Microsoft Jackpot",
+    "Category": "Games",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftJackpot"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftJigsaw",
+    "Name": "Microsoft Jigsaw",
+    "Description": "Optional Microsoft puzzle game.",
+    "Search": "Microsoft Jigsaw",
+    "Category": "Games",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftJigsaw"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftMahjong",
+    "Name": "Microsoft Mahjong",
+    "Description": "Optional Microsoft puzzle game.",
+    "Search": "Microsoft Mahjong",
+    "Category": "Games",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftMahjong"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftMinesweeper",
+    "Name": "Microsoft Minesweeper",
+    "Description": "Optional Microsoft puzzle game.",
+    "Search": "Microsoft Minesweeper",
+    "Category": "Games",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftMinesweeper"
+    ]
+  },
+  {
     "Id": "Microsoft.BingNews",
     "Name": "Microsoft News",
     "Description": "Microsoft Start’s news reader.",
@@ -836,6 +970,17 @@
     "Recommended": false,
     "AppIds": [
       "Microsoft.BingNews"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftNumberPuzzle",
+    "Name": "Microsoft Number Puzzle",
+    "Description": "Optional number puzzle game.",
+    "Search": "Microsoft Number Puzzle",
+    "Category": "Games",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftNumberPuzzle"
     ]
   },
   {
@@ -851,6 +996,28 @@
     ]
   },
   {
+    "Id": "Microsoft.CommsPhone",
+    "Name": "Microsoft Phone",
+    "Description": "Legacy calling integration.",
+    "Search": "Microsoft Phone",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.CommsPhone"
+    ]
+  },
+  {
+    "Id": "Microsoft.Reader",
+    "Name": "Microsoft Reader",
+    "Description": "Legacy document reader.",
+    "Search": "Microsoft Reader",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Reader"
+    ]
+  },
+  {
     "Id": "Microsoft.MicrosoftSolitaireCollection",
     "Name": "Microsoft Solitaire Collection",
     "Description": "The preinstalled Microsoft card games.",
@@ -859,6 +1026,17 @@
     "Recommended": true,
     "AppIds": [
       "Microsoft.MicrosoftSolitaireCollection"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftSudoku",
+    "Name": "Microsoft Sudoku",
+    "Description": "Optional Microsoft Sudoku game.",
+    "Search": "Microsoft Sudoku",
+    "Category": "Games",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftSudoku"
     ]
   },
   {
@@ -896,6 +1074,39 @@
     ]
   },
   {
+    "Id": "Microsoft.MicrosoftTreasureHunt",
+    "Name": "Microsoft Treasure Hunt",
+    "Description": "Optional Microsoft puzzle game.",
+    "Search": "Microsoft Treasure Hunt",
+    "Category": "Games",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftTreasureHunt"
+    ]
+  },
+  {
+    "Id": "Microsoft.MicrosoftUltimateWordGames",
+    "Name": "Microsoft Ultimate Word Games",
+    "Description": "Optional word puzzle games.",
+    "Search": "Microsoft Ultimate Word Games",
+    "Category": "Games",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MicrosoftUltimateWordGames"
+    ]
+  },
+  {
+    "Id": "Microsoft.Wallet",
+    "Name": "Microsoft Wallet",
+    "Description": "Legacy digital wallet app.",
+    "Search": "Microsoft Wallet",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Wallet"
+    ]
+  },
+  {
     "Id": "Microsoft.BingWeather",
     "Name": "Microsoft Weather",
     "Description": "The MSN Weather app.",
@@ -915,6 +1126,17 @@
     "Recommended": false,
     "AppIds": [
       "Microsoft.Whiteboard"
+    ]
+  },
+  {
+    "Id": "Microsoft.MinecraftUWP",
+    "Name": "Minecraft for Windows",
+    "Description": "Minecraft Bedrock Edition; back up worlds before uninstalling.",
+    "Search": "Minecraft for Windows",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.MinecraftUWP"
     ]
   },
   {
@@ -1094,6 +1316,28 @@
     ]
   },
   {
+    "Id": "Microsoft.Office.Lens",
+    "Name": "Office Lens",
+    "Description": "Document scanning and capture app.",
+    "Search": "Office Lens",
+    "Category": "Productivity",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Office.Lens"
+    ]
+  },
+  {
+    "Id": "Microsoft.OfficeLens",
+    "Name": "Office Lens (legacy)",
+    "Description": "Legacy document scanning application.",
+    "Search": "Office Lens (legacy)",
+    "Category": "Productivity",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.OfficeLens"
+    ]
+  },
+  {
     "Id": "OneCalendar",
     "Name": "One Calendar",
     "Description": "Third-party Microsoft Store app.",
@@ -1201,6 +1445,17 @@
     "Recommended": false,
     "AppIds": [
       "Microsoft.Windows.Photos"
+    ]
+  },
+  {
+    "Id": "Microsoft.Windows.Photos.Legacy",
+    "Name": "Photos Legacy",
+    "Description": "Legacy Microsoft Photos editor and viewer.",
+    "Search": "Photos Legacy",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Windows.Photos.Legacy"
     ]
   },
   {
@@ -1457,6 +1712,17 @@
     ]
   },
   {
+    "Id": "ShazamEntertainmentLtd.Shazam",
+    "Name": "Shazam",
+    "Description": "Music identification app.",
+    "Search": "Shazam",
+    "Category": "Entertainment",
+    "Recommended": false,
+    "AppIds": [
+      "ShazamEntertainmentLtd.Shazam"
+    ]
+  },
+  {
     "Id": "Microsoft.SkypeApp",
     "Name": "Skype",
     "Description": "The legacy Microsoft Store Skype package.",
@@ -1498,6 +1764,17 @@
     "Recommended": false,
     "AppIds": [
       "SpotifyAB.SpotifyMusic"
+    ]
+  },
+  {
+    "Id": "Microsoft.StartExperiencesApp",
+    "Name": "Start Experiences App",
+    "Description": "Supports additional Start experiences; remove only when Windows permits and you do not use those features.",
+    "Search": "Start Experiences App",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.StartExperiencesApp"
     ]
   },
   {
@@ -1556,6 +1833,28 @@
     ]
   },
   {
+    "Id": "5319275A.WhatsAppDesktop",
+    "Name": "WhatsApp",
+    "Description": "WhatsApp desktop messaging.",
+    "Search": "WhatsApp",
+    "Category": "Social apps",
+    "Recommended": false,
+    "AppIds": [
+      "5319275A.WhatsAppDesktop"
+    ]
+  },
+  {
+    "Id": "Microsoft.WidgetsPlatformRuntime",
+    "Name": "Widgets Platform Runtime",
+    "Description": "Supports Windows Widgets and related content; other Windows features may depend on it.",
+    "Search": "Widgets Platform Runtime",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WidgetsPlatformRuntime"
+    ]
+  },
+  {
     "Id": "MicrosoftCorporationII.Windows365",
     "Name": "Windows App",
     "Description": "Optional Microsoft Store or inbox app.",
@@ -1564,6 +1863,17 @@
     "Recommended": false,
     "AppIds": [
       "MicrosoftCorporationII.Windows365"
+    ]
+  },
+  {
+    "Id": "MicrosoftCorporationII.WindowsApp",
+    "Name": "Windows App",
+    "Description": "Remote desktops and cloud PCs.",
+    "Search": "Windows App",
+    "Category": "Productivity",
+    "Recommended": false,
+    "AppIds": [
+      "MicrosoftCorporationII.WindowsApp"
     ]
   },
   {
@@ -1589,6 +1899,28 @@
     ]
   },
   {
+    "Id": "Microsoft.WindowsPhone",
+    "Name": "Windows Phone companion",
+    "Description": "Legacy phone synchronization app.",
+    "Search": "Windows Phone companion",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsPhone"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsReadingList",
+    "Name": "Windows Reading List",
+    "Description": "Legacy reading-list app.",
+    "Search": "Windows Reading List",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsReadingList"
+    ]
+  },
+  {
     "Id": "Microsoft.WindowsSoundRecorder",
     "Name": "Windows Sound Recorder",
     "Description": "The built-in voice recording app.",
@@ -1597,6 +1929,17 @@
     "Recommended": false,
     "AppIds": [
       "Microsoft.WindowsSoundRecorder"
+    ]
+  },
+  {
+    "Id": "Microsoft.WindowsTerminal",
+    "Name": "Windows Terminal",
+    "Description": "Terminal interface for PowerShell, Command Prompt and WSL.",
+    "Search": "Windows Terminal",
+    "Category": "Windows apps",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.WindowsTerminal"
     ]
   },
   {
@@ -1634,6 +1977,17 @@
     ]
   },
   {
+    "Id": "Microsoft.Xbox.TCUI",
+    "Name": "Xbox account interface",
+    "Description": "Xbox account and sign-in dialogs.",
+    "Search": "Xbox account interface",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.Xbox.TCUI"
+    ]
+  },
+  {
     "Id": "Microsoft.XboxGamingOverlay",
     "Name": "Xbox Game Bar",
     "Description": "The Win+G overlay, game widgets, and capture interface.",
@@ -1653,6 +2007,50 @@
     "Recommended": false,
     "AppIds": [
       "Microsoft.XboxGameOverlay"
+    ]
+  },
+  {
+    "Id": "Microsoft.XboxIdentityProvider",
+    "Name": "Xbox Identity Provider",
+    "Description": "Xbox sign-in for supported games and apps.",
+    "Search": "Xbox Identity Provider",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.XboxIdentityProvider"
+    ]
+  },
+  {
+    "Id": "Microsoft.XboxOneSmartGlass",
+    "Name": "Xbox One SmartGlass",
+    "Description": "Legacy Xbox console companion.",
+    "Search": "Xbox One SmartGlass",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.XboxOneSmartGlass"
+    ]
+  },
+  {
+    "Id": "Microsoft.XboxSmartGlass",
+    "Name": "Xbox SmartGlass",
+    "Description": "Legacy Xbox companion.",
+    "Search": "Xbox SmartGlass",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.XboxSmartGlass"
+    ]
+  },
+  {
+    "Id": "Microsoft.XboxSpeechToTextOverlay",
+    "Name": "Xbox speech overlay",
+    "Description": "Accessibility speech-to-text overlay for Xbox games.",
+    "Search": "Xbox speech overlay",
+    "Category": "Gaming",
+    "Recommended": false,
+    "AppIds": [
+      "Microsoft.XboxSpeechToTextOverlay"
     ]
   }
 ]

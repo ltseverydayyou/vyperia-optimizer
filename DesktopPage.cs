@@ -20,7 +20,7 @@ public partial class MainWindow
     private TrayHost? tray;
     private ContextMenu? trayMenu;
     private ReleaseInfo? latest;
-    private string updateStatus = "Updates are checked on GitLab.";
+    private string updateStatus = "Updates are checked on GitHub.";
     private bool checkingUpdate;
     private bool exitRequested;
     private bool shellEnabled;
@@ -340,8 +340,8 @@ public partial class MainWindow
             ButtonOf("Configuration folder", () => { Directory.CreateDirectory(recovery.Folder); Open(recovery.Folder); }),
             ButtonOf("Reset Vyperia preferences", ResetPreferences), ButtonOf("Reapply backed-up tweaks", ReinforceTweaks)));
         support.Children.Add(Buttons(ButtonOf("Help and source", () => Open(UpdateCheck.ProjectUrl)),
-            ButtonOf("Report a bug or request a feature", () => Open(UpdateCheck.ProjectUrl + "/-/issues/new")),
-            ButtonOf("License", () => Open(UpdateCheck.ProjectUrl + "/-/blob/main/LICENSE"))));
+            ButtonOf("Report a bug or request a feature", () => Open(UpdateCheck.ProjectUrl + "/issues/new")),
+            ButtonOf("License", () => Open(UpdateCheck.ProjectUrl + "/blob/main/LICENSE"))));
         Full(support);
     }
 
@@ -497,7 +497,7 @@ public partial class MainWindow
         }
         if (checkingUpdate) return;
         checkingUpdate = true;
-        updateStatus = "Checking GitLab for updates…";
+        updateStatus = "Checking GitHub for updates…";
         if (section == SettingsPage) Render();
         try
         {
@@ -512,7 +512,7 @@ public partial class MainWindow
         }
         catch (Exception err)
         {
-            updateStatus = "Could not check for updates. Try again when GitLab is reachable.";
+            updateStatus = "Could not check for updates. Try again when GitHub is reachable.";
             TraceStartup("Update check", err);
         }
         finally

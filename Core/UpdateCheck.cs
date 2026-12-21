@@ -14,34 +14,32 @@ internal sealed class ReleaseInfo
 {
     [DataMember(Name = "tag_name")] public string Tag { get; private set; } = "";
     [DataMember(Name = "name")] public string? Name { get; private set; }
-    [DataMember(Name = "assets")] public ReleaseAssets? Assets { get; private set; }
+    [DataMember(Name = "assets")] public ReleaseLink[]? Assets { get; private set; }
     internal string PlatformVersion { get; set; } = "";
-    internal string? ChecksumUrl { get; set; }
-}
-
-[DataContract]
-internal sealed class ReleaseAssets
-{
-    [DataMember(Name = "links")] public ReleaseLink[]? Links { get; private set; }
+    [DataMember(Name = "prerelease")] public bool Prerelease { get; private set; }
+    [DataMember(Name = "draft")] public bool Draft { get; private set; }
+    internal string Digest { get; set; } = "";
 }
 
 [DataContract]
 internal sealed class ReleaseLink
 {
     [DataMember(Name = "name")] public string Name { get; private set; } = "";
-    [DataMember(Name = "url")] public string Url { get; private set; } = "";
+    [DataMember(Name = "state")] public string State { get; private set; } = "";
+    [DataMember(Name = "digest")] public string? Digest { get; private set; }
+    [DataMember(Name = "browser_download_url")] public string Url { get; private set; } = "";
 }
 
 internal static class UpdateCheck
 {
-    internal const string ProjectUrl = "https://gitlab.com/ltseverydayyou/vyperia-optimizer";
-    internal const string ReleasesUrl = ProjectUrl + "/-/releases";
-    private const string Endpoint = "https://gitlab.com/api/v4/projects/ltseverydayyou%2Fvyperia-optimizer/releases?per_page=20";
+    internal const string ProjectUrl = "https://github.com/ltseverydayyou/vyperia-optimizer";
+    internal const string ReleasesUrl = ProjectUrl + "/releases";
+    private const string Endpoint = "https://api.github.com/repos/ltseverydayyou/vyperia-optimizer/releases?per_page=20";
     private static readonly HttpClient Client = CreateClient();
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(7), MaxResponseContentBufferSize = 524288 };
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(7), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("VyperiaOptimizer/" + DesktopIntegration.Version);
         return client;
     }
@@ -59,34 +57,28 @@ internal static class UpdateCheck
             var releases = WindowsTools.ReadJson<ReleaseInfo[]>(content);
             foreach (var release in releases)
             {
-                foreach (var link in release.Assets?.Links ?? Array.Empty<ReleaseLink>())
+                if (release.Draft || release.Prerelease || string.IsNullOrEmpty(release.Tag)) continue;
+                var match = Regex.Match(release.Tag, @"\Av?(\d+\.\d+\.\d+)(-windows)?\z");
+                if (!match.Success) continue;
+                var ver = match.Groups[1].Value;
+                var parsed = ParseVersion(ver);
+                if (parsed is null || highest is not null && (parsed < highest ||
+                    parsed == highest && (!match.Groups[2].Success || best!.Tag.EndsWith("-windows", StringComparison.Ordinal)))) continue;
+                foreach (var link in release.Assets ?? Array.Empty<ReleaseLink>())
                 {
-                    if (!TryWindowsAsset(link.Name, link.Url, out var ver, out var checksum)) continue;
-                    var parsed = ParseVersion(ver);
-                    if (parsed is null || highest is not null && parsed <= highest) continue;
-                    if (string.IsNullOrWhiteSpace(release.Tag)) continue;
+                    if (link.Name != "Vyperia-Optimizer.exe" || link.State != "uploaded" ||
+                        link.Url != ReleasesUrl + "/download/" + release.Tag + "/" + link.Name ||
+                        link.Digest is null || !Regex.IsMatch(link.Digest, @"\Asha256:[a-f0-9]{64}\z")) continue;
                     release.PlatformVersion = ver;
-                    release.ChecksumUrl = checksum;
+                    release.Digest = link.Digest.Substring(7);
                     best = release;
                     highest = parsed;
+                    break;
                 }
             }
             if (releases.Length < 20) break;
         }
         return best;
-    }
-
-    internal static bool TryWindowsAsset(string name, string url, out string version, out string checksum)
-    {
-        version = checksum = "";
-        if (!string.Equals(name, "Vyperia-Optimizer.exe", StringComparison.OrdinalIgnoreCase)) return false;
-        var match = Regex.Match(url,
-            @"^https://gitlab\.com/api/v4/projects/88913030/packages/generic/(?:vyperia-optimizer-windows|vyperia-optimizer)/(?<version>[0-9]+\.[0-9]+\.[0-9]+)(?:-r[0-9]+(?:-[a-zA-Z0-9]+)?)?/Vyperia-Optimizer\.exe$",
-            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-        if (!match.Success) return false;
-        version = match.Groups["version"].Value;
-        checksum = url.Substring(0, url.LastIndexOf('/') + 1) + "SHA256SUMS.txt";
-        return ParseVersion(version) is not null;
     }
 
     internal static Version? ParseVersion(string? tag)
@@ -100,20 +92,14 @@ internal static class UpdateCheck
         return new Version(value.Major, value.Minor, Math.Max(0, value.Build), Math.Max(0, value.Revision));
     }
 
-    internal static async Task<bool> HasSameVersionRebuild(ReleaseInfo release)
+    internal static Task<bool> HasSameVersionRebuild(ReleaseInfo release) => Task.Run(() =>
     {
-        if (release.ChecksumUrl is null) return false;
-        using var response = await Client.GetAsync(release.ChecksumUrl).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound) return false;
-        response.EnsureSuccessStatusCode();
-        string content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-        var expected = Regex.Match(content, @"(?im)^([0-9a-f]{64})[ \t]+\*?Vyperia-Optimizer\.exe[ \t]*\r?$");
-        if (!expected.Success) return false;
+        if (string.IsNullOrEmpty(release.Digest)) return false;
         using var sha = SHA256.Create();
         using var exe = File.OpenRead(DesktopIntegration.Executable);
         string current = BitConverter.ToString(sha.ComputeHash(exe)).Replace("-", "");
-        return !string.Equals(current, expected.Groups[1].Value, StringComparison.OrdinalIgnoreCase);
-    }
+        return !string.Equals(current, release.Digest, StringComparison.OrdinalIgnoreCase);
+    });
 
-    internal static string Page(ReleaseInfo release) => ReleasesUrl + "/" + Uri.EscapeDataString(release.Tag);
+    internal static string Page(ReleaseInfo release) => ReleasesUrl + "/tag/" + Uri.EscapeDataString(release.Tag);
 }

@@ -47,7 +47,7 @@ internal static class DesktopIntegration
         AddTask(list, "Debloat Windows", "--debloat", "Review optional apps and components");
         AddTask(list, "Open Cleaner", "--cleaner", "Preview files before removing them");
         AddTask(list, "Hardware report", "--hardware", "View and export system information");
-        AddTask(list, "Check for updates", "--updates", "Check GitLab for a newer release");
+        AddTask(list, "Check for updates", "--updates", "Check GitHub for a newer release");
         try { JumpList.SetJumpList(Application.Current, list); }
         catch (Exception error) when (error is InvalidOperationException or COMException)
         {

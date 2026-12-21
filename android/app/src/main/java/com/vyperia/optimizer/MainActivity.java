@@ -1218,14 +1218,14 @@ public final class MainActivity extends Activity {
         LinearLayout updates = card(body);
         cardText(updates, "Updates", "Installed v" + version());
         gap(updates, 9);
-        buttons(updates, "Check for update", () -> task("Checking GitLab…", AndroidTools::releaseTag, latest -> {
-            if (latest == null) announce("GitLab has no published Android APK.");
+        buttons(updates, "Check for update", () -> task("Checking GitHub…", AndroidTools::releaseTag, latest -> {
+            if (latest == null) announce("GitHub has no published Android APK.");
             else if (AndroidTools.newer(latest.version, version())) confirm("Update v" + latest.version + " available",
-                    "Open GitLab to download the latest APK.", "Download APK", () -> url(latest.download));
+                    "Open GitHub to download the latest APK.", "Download APK", () -> url(latest.download));
             else announce("You have the latest Android release (v" + latest.version + ").");
         }), "Release notes", () -> url(AndroidTools.RELEASE));
         gap(updates, 8);
-        push(updates, button("Source code on GitLab", false, () -> url(AndroidTools.PROJECT)));
+        push(updates, button("Source code on GitHub", false, () -> url(AndroidTools.PROJECT)));
         gap(updates, 8);
         push(updates, button("Open source notices", false, () -> task("Reading notices…", () -> {
             try (java.io.InputStream input = getAssets().open("Shizuku-LICENSE.txt");

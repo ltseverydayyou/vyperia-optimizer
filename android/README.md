@@ -2,7 +2,7 @@
 
 Vyperia Optimizer is a free Android app for debloating, cleanup, and performance tuning. Install it on Android 8.0 or later. Individual controls depend on your Android version, phone, and apps.
 
-[Download the signed APK](https://gitlab.com/ltseverydayyou/vyperia-optimizer/-/releases/permalink/latest/downloads/Vyperia-Optimizer.apk)
+[Download the signed APK](https://github.com/ltseverydayyou/vyperia-optimizer/releases/latest/download/Vyperia-Optimizer.apk)
 
 - **Graphics and games** offer per-app native OpenGL ES or ANGLE on Vulkan, vendor or system driver preferences, and supported Game Modes. Choose **Tweaks → Graphics → your game → Game resolution and FPS** to enter a percentage, a target size in pixels, or an FPS cap. Review the fullscreen estimate and optionally activate Custom Game Mode when applying it. Use **Restart game** to reopen a supported game.
 - **Display** shows supported refresh rates and lets you adjust minimum and maximum limits. It also includes custom animation multipliers and screen timeouts, font size, adaptive brightness, rotation, and supported input and appearance settings.

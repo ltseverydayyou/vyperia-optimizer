@@ -84,7 +84,7 @@ Install the .NET SDK and the .NET Framework 4.8 developer pack on Windows.
 
 The portable executable and checksum are created under `dist\<version>\`.
 
-For a future release, update `<Version>` in `Vyperia.Optimizer.csproj`, build, and publish the executable with a matching version tag such as `v1.0.1`. The Windows updater compares the version in the Windows package asset URL, not the shared GitLab release tag. It reads the Windows package checksum to recognize a replacement build of the same Windows version. Android independently compares APK package versions. Shared releases may contain different Windows and Android versions.
+For a future release, update `<Version>` in `Vyperia.Optimizer.csproj`, build, and publish the executable with a matching version tag such as `v1.0.1`. The Windows updater compares the version in the Windows package asset URL, not the shared GitHub release tag. It reads the Windows package checksum to recognize a replacement build of the same Windows version. Android independently compares APK package versions. Shared releases may contain different Windows and Android versions.
 
 ## Open-source references
 

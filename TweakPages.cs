@@ -14,41 +14,32 @@ public partial class MainWindow
 {
     private void ShowOverview()
     {
-        var banner = new Grid { MinHeight = 139 };
-        banner.ColumnDefinitions.Add(new ColumnDefinition());
-        banner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var art = new System.Windows.Shapes.Path
-        {
-            Data = Geometry.Parse("M 0,0 L 43,0 L 94,105 L 143,0 L 188,0 L 94,183 Z M 119,151 L 183,28 L 208,28 L 136,166 Z"),
-            Width = 174, Height = 141, Stretch = Stretch.Uniform, Fill = ColorOf("Accent"),
-            Opacity = .11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 127, 0), IsHitTestVisible = false
-        };
-        Grid.SetColumnSpan(art, 2);
-        banner.Children.Add(art);
-        var bannerText = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 11, 14, 11) };
-        var title = Text("Windows optimization", 35, bold: true);
-        title.Margin = new Thickness(0, 0, 0, 10);
-        bannerText.Children.Add(title);
-        var info = Body("Tune Windows for gaming, remove bundled apps, and manage what runs at startup.");
-        info.MaxWidth = 450;
-        info.HorizontalAlignment = HorizontalAlignment.Left;
-        bannerText.Children.Add(info);
-        banner.Children.Add(bannerText);
-
-        var action = ButtonOf("Browse tweaks  →", () => Go(Tweaks), "Primary");
-        action.Padding = new Thickness(15, 0, 15, 0);
-        action.MinHeight = 39;
-        action.Margin = new Thickness(0, 0, 15, 0);
-        action.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(action, 1);
-        banner.Children.Add(action);
-
+        var banner=new Grid{MinHeight=139,ClipToBounds=true};
+        banner.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        var artColumn=new ColumnDefinition{Width=new GridLength(.42,GridUnitType.Star)};banner.ColumnDefinitions.Add(artColumn);
+        var illustration=new Canvas{Width=200,Height=146,IsHitTestVisible=false,ClipToBounds=true};
+        var ring=new System.Windows.Shapes.Ellipse{Width=132,Height=132,Stroke=ColorOf("AccentBorder"),StrokeThickness=1.5,Opacity=.65};
+        Canvas.SetLeft(ring,34);Canvas.SetTop(ring,7);illustration.Children.Add(ring);
+        var art=new System.Windows.Shapes.Path{Data=Geometry.Parse("M43,35 H76 L100,94 L124,35 H157 L100,122 Z M117,103 L158,42 H170 L128,113 Z"),Fill=ColorOf("Accent"),Opacity=.75};
+        illustration.Children.Add(art);
+        var gauge=new System.Windows.Shapes.Path{Data=Geometry.Parse("M43,94 A61,61 0 0 1 152,37 M48,108 L42,114 M34,87 H26 M166,62 H174 M160,100 L169,107"),Stroke=ColorOf("AccentHover"),StrokeThickness=1.5,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Opacity=.48};
+        illustration.Children.Add(gauge);
+        var artBox=new Viewbox{Child=illustration,MaxWidth=200,MaxHeight=135,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,12,0)};
+        Grid.SetColumn(artBox,1);banner.Children.Add(artBox);
+        banner.SizeChanged+=(_,_)=>{bool show=banner.ActualWidth>=550;artColumn.Width=show?new GridLength(.42,GridUnitType.Star):new GridLength(0);artBox.Visibility=show?Visibility.Visible:Visibility.Collapsed;};
+        var bannerText=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(14,6,6,6)};
+        bannerText.Children.Add(Text("VYPERIA  /  WINDOWS",10.5,"Accent",true));
+        var title=Text("Performance, in your hands.",32,bold:true);title.Margin=new Thickness(0,3,0,6);bannerText.Children.Add(title);
+        var info=Body("Measure real workloads, tune native power policies and manage your Windows setup.");
+        info.MaxWidth=520;info.HorizontalAlignment=HorizontalAlignment.Left;bannerText.Children.Add(info);
+        var action=ButtonOf("Performance lab  →",()=>Go(PerformancePage),"Primary");
+        action.HorizontalAlignment=HorizontalAlignment.Left;action.Padding=new Thickness(14,0,14,0);action.Margin=new Thickness(0,10,0,0);action.MinHeight=35;
+        bannerText.Children.Add(action);banner.Children.Add(bannerText);
         var hero = Shell(banner, inset: 14);
         hero.Background = new LinearGradientBrush(((SolidColorBrush)ColorOf("AccentSoft")).Color,
             ((SolidColorBrush)ColorOf("Panel")).Color, 17);
         hero.BorderBrush = ColorOf("AccentBorder");
+        hero.CornerRadius = new CornerRadius(3,22,3,22);
         hero.Margin = new Thickness(0, 0, 0, 14);
         Page.Children.Add(hero);
 
@@ -62,6 +53,26 @@ public partial class MainWindow
             $"{(memory.Total - memory.Available) / 1073741824d:0.0} of {memory.Total / 1073741824d:0.#} GB");
         Metric(stats, "sliders", "Active tweaks", state.Ready ? active.ToString() : "Reading…",
             $"{state.Journal.Backups.Count} recovery backups");
+
+        if(PowerControls.BatterySnapshot() is var battery && battery.HasValue)
+        {
+            var reading=battery.Value;var batteryGrid=new Grid();
+            batteryGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(170)});
+            batteryGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            var glyphCanvas=new Canvas{Width=140,Height=62,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            var batteryOutline=new System.Windows.Shapes.Path{Data=Geometry.Parse("M5,7 H121 V55 H5 Z M126,21 H135 V41 H126"),Stroke=ColorOf("Accent"),StrokeThickness=2,StrokeLineJoin=PenLineJoin.Round};
+            glyphCanvas.Children.Add(batteryOutline);
+            var charge=new System.Windows.Shapes.Rectangle{Width=106*reading.Percent/100d,Height=36,Fill=ColorOf("Accent"),RadiusX=2,RadiusY=2,Opacity=.58};
+            Canvas.SetLeft(charge,10);Canvas.SetTop(charge,13);glyphCanvas.Children.Add(charge);
+            if(reading.Charging&&SystemParameters.ClientAreaAnimation&&!SystemParameters.HighContrast)
+                charge.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.35,.8,TimeSpan.FromMilliseconds(850)){AutoReverse=true,RepeatBehavior=new System.Windows.Media.Animation.RepeatBehavior(2)});
+            batteryGrid.Children.Add(glyphCanvas);
+            var description=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            description.Children.Add(Text(reading.Percent+"%   /   "+(reading.Charging?"Charging":reading.Plugged?"Plugged in":"On battery"),21,bold:true));
+            description.Children.Add(Body("Actual battery status · tune plugged-in and battery profiles separately."));
+            Grid.SetColumn(description,1);batteryGrid.Children.Add(description);
+            var batteryCard=Shell(batteryGrid,"PanelDeep",12);batteryCard.CornerRadius=new CornerRadius(2,18,2,18);batteryCard.Margin=new Thickness(0,0,0,12);Page.Children.Add(batteryCard);
+        }
 
         SectionTitle("Presets", "All tweaks", () => Go(Tweaks));
         var presets = Cards();
@@ -81,6 +92,7 @@ public partial class MainWindow
                     staged.Add(tweak.Setting.Id);
                 filter = "All tweaks";
                 tweakStatus = "Any status";
+                tweakGuidance = "All guidance";
                 tweakPage = 0;
                 query = "";
                 Go(Tweaks);
@@ -187,19 +199,21 @@ public partial class MainWindow
         state.Values.TryGetValue(tweak.Setting.Id, out var value) && value.Equals(SavedValue.Number(0));
 
     private string tweakStatus = "Any status";
+    private string tweakGuidance = "All guidance";
     private int tweakPage;
 
     private void ShowTweaks()
     {
         staged.RemoveWhere(id => !Supported.Any(t => t.Setting.Id == id && CanStage(t)));
-        Heading("Tune Windows", "Choose the settings you want to change. Review the list before applying it.");
+        Heading("Tune Windows", "Filter by purpose or recommendation. Each change shows its impact, current value and recovery status.");
         if (state.RecoveryError is string err) Notice(err, "Danger");
         var wall = Cards();
         var clear = ButtonOf("Clear selection", null, "Quiet");
         var apply = ButtonOf("Review changes", ReviewTweaks, "Primary");
+        var recommendedOnly = ButtonOf("Select recommended",null,"Quiet");
         var summary = Text("", 12, "Muted");
         summary.VerticalAlignment = VerticalAlignment.Center;
-        var pending = Shell(Split(summary, Buttons(clear, apply)), "PanelDeep", 9);
+        var pending = Shell(Split(summary, Buttons(recommendedOnly, clear, apply)), "PanelDeep", 8);
         pending.Margin = new Thickness(0, 0, 0, 14);
 
         var scope = new ComboBox
@@ -214,7 +228,13 @@ public partial class MainWindow
             SelectedItem = tweakStatus, Margin = new Thickness(0, 0, 8, 6)
         };
         AutomationProperties.SetName(statusFilter, "Tweak status");
-        var controls = new WrapPanel { Children = { scope, statusFilter } };
+        var guidanceFilter=new ComboBox
+        {
+            Width=157,ItemsSource=new[]{"All guidance","Recommended","Optional","Situational","Not recommended"},
+            SelectedItem=tweakGuidance,Margin=new Thickness(0,0,8,6)
+        };
+        AutomationProperties.SetName(guidanceFilter,"Recommendation filter");
+        var controls = new WrapPanel { Children = { scope, statusFilter, guidanceFilter } };
         if (!admin)
         {
             var elevate = ButtonOf("Open as admin", () => ReopenAdmin("--tweaks"));
@@ -227,15 +247,24 @@ public partial class MainWindow
         range.VerticalAlignment = VerticalAlignment.Center;
         var pager = Split(range, Buttons(prev, next));
         pager.Margin = new Thickness(0, 0, 0, 0);
-        const int pageSize = 18;
+        const int pageSize = 24;
         var search = SearchField(SearchBox("Search tweaks", query, value => { query = value; tweakPage = 0; DrawTweaks(); }), "Search tweaks");
-        var bar = Split(controls, search);
+        search.Margin=new Thickness(0,0,0,6);
+        controls.Children.Add(search);
+        var bar = controls;
         bar.Margin = new Thickness(0, 0, 0, 9);
         Page.Children.Insert(Page.Children.IndexOf(wall), bar);
         Page.Children.Insert(Page.Children.IndexOf(wall), pending);
         Page.Children.Add(pager);
         scope.SelectionChanged += (_, _) => { filter = (string?)scope.SelectedItem ?? "All tweaks"; tweakPage = 0; DrawTweaks(); };
         statusFilter.SelectionChanged += (_, _) => { tweakStatus = (string?)statusFilter.SelectedItem ?? "Any status"; tweakPage = 0; DrawTweaks(); };
+        guidanceFilter.SelectionChanged += (_,_)=>{tweakGuidance=(string?)guidanceFilter.SelectedItem??"All guidance";tweakPage=0;DrawTweaks();};
+        recommendedOnly.Click += (_,_) =>
+        {
+            foreach(var t in Supported.Where(t=>Matches(t)&&TweakGuidance.Classify(t)==TweakRecommendation.Recommended&&!t.Deliberate&&CanStage(t)))
+                staged.Add(t.Setting.Id);
+            DrawTweaks();
+        };
         clear.Click += (_, _) => { staged.Clear(); DrawTweaks(); };
         prev.Click += (_, _) => { tweakPage--; DrawTweaks(); Scroll.ScrollToTop(); };
         next.Click += (_, _) => { tweakPage++; DrawTweaks(); Scroll.ScrollToTop(); };
@@ -246,6 +275,7 @@ public partial class MainWindow
             apply.Content = staged.Count switch { 0 => "Review changes", 1 => "Review 1 change", _ => $"Review {staged.Count} changes" };
             apply.IsEnabled = staged.Count > 0 && state.RecoveryError is null;
             clear.IsEnabled = staged.Count > 0;
+            recommendedOnly.IsEnabled=state.RecoveryError is null && Supported.Any(t=>Matches(t)&&TweakGuidance.Classify(t)==TweakRecommendation.Recommended&&!t.Deliberate&&CanStage(t)&&!staged.Contains(t.Setting.Id));
         }
 
         bool MatchesStatus(Tweak t) => tweakStatus switch
@@ -257,12 +287,15 @@ public partial class MainWindow
             _ => true
         };
 
+        bool Matches(Tweak t)=>(filter=="All tweaks"||filter==t.Category)&&MatchesStatus(t)&&
+            (tweakGuidance=="All guidance"||tweakGuidance==TweakGuidance.Label(TweakGuidance.Classify(t)))&&
+            Contains(t.Setting.Name+" "+t.Description+" "+t.Category+" "+t.Setting.Id+" "+TweakGuidance.Label(TweakGuidance.Classify(t)),query);
+
         void DrawTweaks()
         {
             wall.Children.Clear();
             UpdateSummary();
-            var matches = Supported.Where(t => (filter == "All tweaks" || filter == t.Category) && MatchesStatus(t) &&
-                Contains(t.Setting.Name + " " + t.Description + " " + t.Category + " " + t.Setting.Id, query)).ToArray();
+            var matches = Supported.Where(Matches).OrderBy(t=>TweakGuidance.Classify(t)).ThenBy(t=>t.Category).ToArray();
             tweakPage = Math.Max(0, Math.Min(tweakPage, (matches.Length - 1) / pageSize));
             int offset = tweakPage * pageSize;
             foreach (var tweak in matches.Skip(offset).Take(pageSize)) DrawTweakCard(wall, tweak, UpdateSummary);
@@ -291,25 +324,32 @@ public partial class MainWindow
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var text = new StackPanel();
-        var top = Text(tweak.Category, 11.5, "Accent");
-        top.Margin = new Thickness(0, 0, 0, 9);
-        text.Children.Add(top);
-        var name = Text(tweak.Setting.Name, 15, bold: true);
-        name.Margin = new Thickness(0, 0, 0, 6);
+        var recommendation=TweakGuidance.Classify(tweak);
+        string tone=recommendation==TweakRecommendation.Recommended?"Accent":recommendation==TweakRecommendation.Situational?"Amber":recommendation==TweakRecommendation.Avoid?"Danger":"Muted";
+        var badges=new WrapPanel();
+        badges.Children.Add(GuidanceBadge(tweak.Category,"Muted","Purpose: "+tweak.Category));
+        badges.Children.Add(GuidanceBadge(TweakGuidance.Label(recommendation),tone,TweakGuidance.Explain(tweak)));
+        text.Children.Add(badges);
+        var name = Text(tweak.Setting.Name, 14, bold: true);
+        name.Margin = new Thickness(0, 3, 0, 4);
         text.Children.Add(name);
-        text.Children.Add(Body(tweak.Description));
+        var description=Text(tweak.Description,12,"Muted");description.LineHeight=17;description.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;
+        text.Children.Add(description);
+        var current=Text("Current: "+TweakGuidance.Value(value)+"   →   Target: "+TweakGuidance.Value(tweak.Target),10.5,"Muted");
+        current.Margin=new Thickness(0,5,0,0);current.ToolTip="Raw setting values. The name describes the intended change.";
+        text.Children.Add(current);
         string? note = state.Errors.TryGetValue(id, out var error) ? error : tweak.Note;
-        if (tweak.Setting.NeedsAdmin) note = string.IsNullOrEmpty(note) ? "Administrator · All users" :
-            "Administrator · All users · " + note;
+        if (tweak.Setting.NeedsAdmin) note = string.IsNullOrEmpty(note) ? "Admin · All users" :
+            "Admin · " + note;
         if (note is not null)
         {
-            var label = Text(note, 10.8, "Amber");
-            label.Margin = new Thickness(0, 7, 0, 1);
+            var label = Text(note, 10.5, state.Errors.ContainsKey(id)?"Danger":"Amber");
+            label.Margin = new Thickness(0, 4, 0, 1);
             text.Children.Add(label);
         }
         grid.Children.Add(text);
 
-        var pill = Text(stricter ? "Stricter policy set" : active ? "Active" : readable ? (value!.Kind == "absent" ? "Windows default" : "Ready") : "Unavailable",
+        var pill = Text(stricter ? "Stricter policy" : active ? "Active" : readable ? (backed ? "Backed up" : "Ready") : "Unavailable",
             11.5, active ? "Accent" : "Muted");
         pill.VerticalAlignment = VerticalAlignment.Center;
         pill.Margin = new Thickness(0, 0, 6, 0);
@@ -368,11 +408,11 @@ public partial class MainWindow
         var bottom = new Border
         {
             BorderBrush = ColorOf("Stroke"), BorderThickness = new Thickness(0, 1, 0, 0),
-            Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(0, 9, 0, 0), Child = Split(pill, control)
+            Margin = new Thickness(0, 7, 0, 0), Padding = new Thickness(0, 6, 0, 0), Child = Split(pill, control)
         };
         Grid.SetRow(bottom, 1);
         grid.Children.Add(bottom);
-        Card(wall, grid, 14);
+        var compact=Shell(grid,"Panel",11);compact.CornerRadius=new CornerRadius(3,11,3,11);compact.Margin=new Thickness(6,0,6,8);wall.Children.Add(compact);
     }
 
     private static bool Contains(string value, string part) => value.IndexOf(part, StringComparison.CurrentCultureIgnoreCase) >= 0;
@@ -381,9 +421,10 @@ public partial class MainWindow
     {
         var chosen = Supported.Where(t => staged.Contains(t.Setting.Id) && CanStage(t)).ToList();
         if (chosen.Count == 0 || state.RecoveryError is not null) { Status("No applicable tweaks selected"); return; }
-        string Desc(Tweak t) => t.Setting.Name + (t.Setting.NeedsAdmin ? " · All users" : "") + (t.Note is string note ? " · " + note : "");
+        string Desc(Tweak t) => t.Setting.Name + " · " + TweakGuidance.Label(TweakGuidance.Classify(t)) + " · " + TweakGuidance.Value(state.Values.TryGetValue(t.Setting.Id,out var current)?current:null) + " → " + TweakGuidance.Value(t.Target) + (t.Setting.NeedsAdmin ? " · All users" : "") + (t.Note is string note ? " · " + note : "");
         string message = "Vyperia saves each original setting in Recovery.";
-        if (chosen.Any(t => t.Deliberate)) message += " Check the listed side effects before applying these settings.";
+        if (chosen.Any(t => TweakGuidance.Classify(t)==TweakRecommendation.Avoid)) message += " Your selection contains NOT RECOMMENDED settings that may disable protections or functionality. Consider deselecting these.";
+        else if (chosen.Any(t => t.Deliberate||TweakGuidance.Classify(t)==TweakRecommendation.Situational)) message += " Review the listed side effects before applying." ;
         if (Confirm($"Apply {chosen.Count} Windows settings?", message,
             chosen.Select(Desc), "Apply selected", "sliders"))
             _ = ChangeSettings(chosen.Select(t => (t.Setting, t.Target)).ToArray(), "Applying selected settings…");

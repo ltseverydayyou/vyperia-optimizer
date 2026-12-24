@@ -771,7 +771,8 @@
     "Category": "Promoted apps",
     "Recommended": false,
     "AppIds": [
-      "Facebook.Instagram"
+      "Facebook.Instagram",
+      "Instagram"
     ]
   },
   {
@@ -1818,7 +1819,8 @@
     "Category": "Promoted apps",
     "Recommended": false,
     "AppIds": [
-      "BytedancePte.Ltd.TikTok"
+      "BytedancePte.Ltd.TikTok",
+      "TikTok.TikTok"
     ]
   },
   {
@@ -2052,5 +2054,14 @@
     "AppIds": [
       "Microsoft.XboxSpeechToTextOverlay"
     ]
+  },
+  {
+    "Id": "Twitter.Twitter",
+    "Name": "X / Twitter",
+    "Description": "Optional standalone social media Store application; uninstall only if you no longer use it.",
+    "Search": "Twitter",
+    "Category": "Promoted apps",
+    "Recommended": false,
+    "AppIds": ["Twitter.Twitter"]
   }
 ]

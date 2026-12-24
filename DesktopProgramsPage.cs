@@ -49,7 +49,7 @@ internal static class DesktopPrograms
                 });
             }
         }
-        return rows.GroupBy(r => r.Scope + "|" + r.Name + "|" + r.Version + "|" + r.Command, StringComparer.OrdinalIgnoreCase)
+        return rows.GroupBy(r => (r.Hive == RegistryHive.CurrentUser ? r.Scope + "|" + r.Key : r.Id) + "|" + r.Name + "|" + r.Version + "|" + r.Command + "|" + r.Location + "|" + r.Publisher, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.First()).OrderBy(r => r.Name).ToArray();
     }
 
@@ -65,9 +65,12 @@ internal static class DesktopPrograms
         if (string.Equals(System.IO.Path.GetFileName(exe), "msiexec.exe", StringComparison.OrdinalIgnoreCase))
         {
             exe = System.IO.Path.Combine(Environment.SystemDirectory, "msiexec.exe");
-            args = Regex.Replace(args, @"^/[iI](?=\s*\{)", "/X");
+            args = Regex.Replace(args, @"^\s*[-/][iI](?=\s*\{)", "/X");
+            if (!Regex.IsMatch(args, @"^\s*[-/]x\s*\{[0-9a-f-]{36}\}(?:\s|$)", RegexOptions.IgnoreCase))
+                throw new InvalidOperationException("MSI registration does not identify a product uninstall. Use Windows Installed Apps.");
             if (quiet && string.IsNullOrWhiteSpace(app.Quiet)) args += " /qn /norestart";
         }
+        if (string.Equals(exe, "rundll32.exe", StringComparison.OrdinalIgnoreCase)) exe = System.IO.Path.Combine(Environment.SystemDirectory, exe);
         if (!System.IO.Path.IsPathRooted(exe) || !System.IO.File.Exists(exe))
             throw new InvalidOperationException("The registered executable could not be verified. Use Windows Installed Apps.");
         using var process = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) })
@@ -82,6 +85,8 @@ public partial class MainWindow
     private bool scannedDesktop;
     private string? desktopError;
     private string desktopQuery = "";
+    private int desktopPage;
+    private readonly Dictionary<string,System.Windows.Media.ImageSource?> desktopIconCache=new(StringComparer.OrdinalIgnoreCase);
     private DesktopProgram? uninstallApp;
     private bool IsKept(string id) => prefs.KeptApps.Contains(id, StringComparer.OrdinalIgnoreCase);
 
@@ -102,6 +107,18 @@ public partial class MainWindow
         return panel;
     }
 
+    private System.Windows.Media.ImageSource? DesktopIcon(DesktopProgram app)
+    {
+        string key=app.Id+"|"+app.Icon+"|"+app.Command;
+        if(!desktopIconCache.TryGetValue(key,out var icon))
+        {
+            icon=AppIcons.IconSpec(app.Icon)??AppIcons.FileIcon(AppIcons.CommandPath(app.Command));
+            if(desktopIconCache.Count>=256)desktopIconCache.Clear();
+            desktopIconCache[key]=icon;
+        }
+        return icon;
+    }
+
     private void ShowDesktopPrograms()
     {
         if (!scannedDesktop || desktopError is not null)
@@ -114,22 +131,35 @@ public partial class MainWindow
         if (System.IO.Directory.Exists(backupRoot)) Page.Children.Add(ButtonOf("Open uninstaller backups", () => Open(backupRoot), "Quiet"));
         Notice("Uninstall desktop apps and review leftover files and registry entries with the built-in Vyperia Uninstaller.");
         var list = new StackPanel();
-        var search = SearchField(SearchBox("Search desktop programs", desktopQuery, value => { desktopQuery = value; Draw(); }), "Search desktop programs");
+        var previous=ButtonOf("Previous",null);var next=ButtonOf("Next",null);
+        var range=Text("",12,"Muted");range.VerticalAlignment=VerticalAlignment.Center;
+        var pager=Split(range,Buttons(previous,next));
+        var search = SearchField(SearchBox("Search desktop programs", desktopQuery, value => { desktopQuery = value; desktopPage=0; Draw(); }), "Search desktop programs");
         Page.Children.Add(Split(ButtonOf("Open Windows Installed Apps", () => Open("ms-settings:appsfeatures")), search));
         Page.Children.Add(list);
+        Page.Children.Add(pager);
+        previous.Click+=(_,_)=>{desktopPage--;Draw();Scroll.ScrollToTop();};
+        next.Click+=(_,_)=>{desktopPage++;Draw();Scroll.ScrollToTop();};
         Draw();
 
         void Draw()
         {
             list.Children.Clear();
-            foreach (var app in desktopApps.Where(x => Contains(x.Name + " " + x.Publisher + " " + x.Version, desktopQuery)))
+            const int pageSize=20;
+            var matches=desktopApps.Where(x => Contains(x.Name + " " + x.Publisher + " " + x.Version, desktopQuery)).ToArray();
+            desktopPage=Math.Max(0,Math.Min(desktopPage,(matches.Length-1)/pageSize));
+            int start=desktopPage*pageSize;
+            range.Text=matches.Length==0?"":$"{start+1}–{Math.Min(start+pageSize,matches.Length)} of {matches.Length} programs";
+            previous.IsEnabled=desktopPage>0;next.IsEnabled=start+pageSize<matches.Length;
+            pager.Visibility=matches.Length>pageSize?Visibility.Visible:Visibility.Collapsed;
+            foreach (var app in matches.Skip(start).Take(pageSize))
             {
                 var remove = ButtonOf("Uninstall…", () =>
                 {
                     if (!IsKept(app.Id)) BeginUninstaller(app);
                 });
                 remove.IsEnabled = !app.NoRemove && !IsKept(app.Id);
-                DebloatRow(list, app.Name, app.Publisher + "  " + app.Version, app.Scope + (app.Protected ? " · Managed by Windows" : ""), Buttons(KeepButton(app.Id), remove), fallback: "box");
+                DebloatRow(list, app.Name, app.Publisher + "  " + app.Version, app.Scope + (app.Protected ? " · Managed by Windows" : ""), Buttons(KeepButton(app.Id), remove), icon: DesktopIcon(app), fallback: "box");
             }
             if (list.Children.Count == 0) Notice("No programs match.", parent: list);
         }

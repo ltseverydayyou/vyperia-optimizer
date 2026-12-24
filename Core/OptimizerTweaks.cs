@@ -86,6 +86,33 @@ internal static partial class Catalog
         yield return Machine("disable-activity-feed", "Disable Windows activity feed", Priv, "Disable supported activity-feed features across users.", Policy + "System", "EnableActivityFeed", 0, SignOut, managed: true);
         yield return Machine("disable-location-policy", "Disable Windows location service access", Priv, "Block Windows location features by policy; maps and location-dependent apps may lose functionality.", Policy + "LocationAndSensors", "DisableLocation", 1, Reboot, managed: true);
 
+        // Independent implementations of documented Microsoft policies; categories cross-checked against FluentTweaker.
+        yield return Machine("performance-power-throttling", "Disable background power throttling", Perf,
+            "Allow background workloads to use normal processor scheduling instead of Windows power throttling. May increase heat, battery drain and competition for CPU time; not a universal FPS gain.",
+            @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", 1, Reboot, 16299, managed: true);
+        yield return Machine("recall-enablement", "Prevent enabling Windows Recall", AICat,
+            "Prevent users enabling the Recall optional component on supported managed Windows 11 devices. Existing Recall data or components may be removed; review before applying.",
+            Policy + "WindowsAI", "AllowRecallEnablement", 0, Reboot, 26100, managed: true);
+        yield return Machine("edge-no-import-on-launch", "Disable recurring Edge data imports", Browser,
+            "Prevent Edge asking to import Chrome browsing data whenever Edge launches.", Edge, "ImportOnEachLaunch", 0, RestartEdge, deliberate: false);
+        yield return Machine("edge-no-ntp-preload", "Stop preloading Edge new tabs", Perf,
+            "Disable new-tab prerendering to reduce speculative work. New tabs may open a little slower.", Edge, "NewTabPagePrerenderEnabled", 0, RestartEdge);
+        yield return Machine("edge-no-default-tiles", "Hide Edge default site tiles", Browser,
+            "Remove built-in top-site suggestions from new tabs on Edge versions honoring this policy.", Edge, "NewTabPageHideDefaultTopSites", 1, RestartEdge, deliberate: false);
+        yield return Machine("edge-no-quick-links", "Hide Edge new-tab quick links", Browser,
+            "Remove quick links from the new-tab page, including its quick-links toggle and top-site shortcuts.", Edge, "NewTabPageQuickLinksEnabled", 0, RestartEdge);
+        yield return Machine("edge-no-default-campaign", "Disable browser-default campaign prompts", Browser,
+            "Stop Edge prompting to make Edge and Bing your default browser or search provider.", Edge, "DefaultBrowserSettingsCampaignEnabled", 0, RestartEdge, deliberate: false);
+        yield return Machine("edge-no-default-browser-check", "Disable Edge default-browser check", Browser,
+            "Prevent Edge checking whether it is the default browser. Does not change your chosen default.", Edge, "DefaultBrowserSettingEnabled", 0, RestartEdge, deliberate: false);
+        yield return Machine("edge-no-local-data-share", "Prevent Windows searching Edge browsing data", Priv,
+            "Turn off Edge's local browsing-data sharing feature where this policy is supported.", Edge, "LocalBrowserDataShareEnabled", 0, RestartEdge, deliberate: false);
+        yield return Machine("edge-no-browser-signin", "Block Edge profile sign-in", Browser,
+            "Prevent signing into Edge profiles; browser sync and work profiles may stop functioning.", Edge, "BrowserSignin", 0, RestartEdge);
+        yield return User("start-more-pins", "Prefer more Start menu pins", Desk,
+            "Use the More pins Start layout on Windows 11 builds with the classic 24H2-era Start menu. Newer layouts may ignore the preference.",
+            Adv, "Start_Layout", 1, SignOut, 22621, deliberate: true, max: 26100);
+
         yield return Service("retail-demo-service", "Disable Retail Demo service", "RetailDemo", "Disable the retail demonstration service on devices not used for showroom demos.");
         yield return Service("remote-registry-service", "Disable Remote Registry", "RemoteRegistry", "Disable remote registry administration. Remote management tools that need it may stop working.");
         yield return Service("maps-service", "Disable downloaded maps service", "MapsBroker", "Stop offline map management. Maps apps may lose offline functionality.");

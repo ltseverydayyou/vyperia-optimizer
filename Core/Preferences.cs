@@ -19,6 +19,7 @@ internal sealed class Preferences
     [DataMember] public bool CloseToTray { get; set; }
     [DataMember] public bool AutoUpdate { get; set; } = true;
     [DataMember] public bool StartInTray { get; set; } = true;
+    [DataMember] public string StartupAnimation { get; set; } = "Follow Windows";
     [DataMember] public Guid SignInPlan { get; set; }
     [DataMember] public string SignInPreset { get; set; } = "";
     [DataMember] public List<string> KeptApps { get; set; } = new();
@@ -31,6 +32,7 @@ internal sealed class Preferences
         Tray = true;
         AutoUpdate = true;
         StartInTray = true;
+        StartupAnimation = "Follow Windows";
         SignInPreset = "";
         ResolutionProfiles = new List<AppResolution>();
         KeptApps = new List<string>();
@@ -46,6 +48,7 @@ internal sealed class Preferences
             using var stream = File.OpenRead(path);
             var saved = WindowsTools.ReadJson<Preferences>(stream);
             saved.Theme ??= "Purple";
+            if(saved.StartupAnimation is not ("Follow Windows" or "Always animate" or "Off"))saved.StartupAnimation="Follow Windows";
             saved.KeptApps ??= new List<string>();
             saved.SignInPreset ??= "";
             saved.ResolutionProfiles = saved.ResolutionProfiles?.Where(row => row?.Path is string path && Catalog.IsGpuPath(path))

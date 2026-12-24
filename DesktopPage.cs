@@ -109,12 +109,42 @@ public partial class MainWindow
     {
         LoadTray();
         bool hidden = signInLaunch && prefs.StartInTray && tray is not null;
-        if (!hidden) ShowWindow();
-        else new WindowInteropHelper(this).EnsureHandle();
+        // A startup-only overlay inside the real window avoids duplicate
+        // taskbar entries, focus-stealing popups, and hidden tray flashes.
+        Grid? root = Content as Grid;
+        StartupSplash? splash = null;
+        if (!hidden && root is not null && prefs.StartupAnimation!="Off")
+        {
+            splash = new StartupSplash(prefs.StartupAnimation=="Always animate");
+            Grid.SetColumnSpan(splash, Math.Max(1, root.ColumnDefinitions.Count));
+            Grid.SetRowSpan(splash, Math.Max(1, root.RowDefinitions.Count));
+            Panel.SetZIndex(splash, 1000);
+            root.Children.Add(splash);
+        }
+        try
+        {
+            if (!hidden) ShowWindow();
+            else new WindowInteropHelper(this).EnsureHandle();
 
-        if (signInLaunch && SignIn.IsRegistered())
-            await Run(async () => { await RunSignInActions(); return "Sign-in actions finished"; }, "Applying sign-in actions…", render: false);
-        await Refresh();
+            if (signInLaunch && SignIn.IsRegistered())
+            {
+                splash?.SetStage("Applying your saved sign-in settings…");
+                await Run(async () => { await RunSignInActions(); return "Sign-in actions finished"; }, "Applying sign-in actions…", render: false);
+            }
+            splash?.SetStage("Reading Windows settings and recovery state…");
+            await Refresh();
+            if (section == PerformancePage)
+            {
+                splash?.SetStage("Sampling live CPU, memory and GPU counters…");
+                await ReadPerformance();
+            }
+            if (splash is not null)
+                await splash.Finish(state.Ready && IsVisible);
+        }
+        finally
+        {
+            if (splash is not null) root?.Children.Remove(splash);
+        }
         if (launchAction == "--updates") await CheckUpdates(true);
         else if (launchAction == "--gaming") ReviewGaming();
         else if (prefs.AutoUpdate) _ = CheckUpdates(false);
@@ -141,6 +171,7 @@ public partial class MainWindow
         }
         switch (action)
         {
+            case "--performance": Go(PerformancePage); break;
             case "--power": Go(Power); break;
             case "--resolution": Go(ResolutionPage); break;
             case "--debloat": Go(Apps); break;
@@ -191,6 +222,7 @@ public partial class MainWindow
         Line();
         Add(IsVisible && WindowState != WindowState.Minimized ? "Hide window" : "Open Vyperia", "home",
             () => { if (IsVisible && WindowState != WindowState.Minimized) Hide(); else ShowWindow(); });
+        Add("Performance lab", "activity", () => HandleShellAction("--performance"));
         Add("Power plans", "bolt", () => HandleShellAction("--power"));
         Add("App resolution", "layout", () => HandleShellAction("--resolution"));
         foreach (var plan in state.Plans.Where(plan => plan.Name.Equals("Balanced", StringComparison.OrdinalIgnoreCase) ||
@@ -300,6 +332,12 @@ public partial class MainWindow
         theme.Children.Add(Buttons(ButtonOf("Pick a custom color", ChooseAccent)));
         theme.Children.Add(PreferenceToggle("Light appearance", prefs.Light, value => SavePreferences(p => p.Light = value)));
         theme.Children.Add(PreferenceToggle("Compact sidebar", prefs.CompactNavigation, value => SavePreferences(p => p.CompactNavigation = value)));
+        var animation=new ComboBox{Width=175,ItemsSource=new[]{"Follow Windows","Always animate","Off"},SelectedItem=prefs.StartupAnimation,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,7,0,4)};
+        AutomationProperties.SetName(animation,"Startup animation");
+        animation.SelectionChanged+=(_,_)=>{if(animation.SelectedItem is string mode&&mode!=prefs.StartupAnimation)SavePreferences(p=>p.StartupAnimation=mode);};
+        theme.Children.Add(Text("Startup animation",13,bold:true));
+        theme.Children.Add(animation);
+        theme.Children.Add(Body("Follow Windows motion settings, always animate only the startup screen, or skip it. Hidden tray sign-in starts stay silent."));
         Full(theme);
 
         var desktop = new StackPanel();

@@ -11,13 +11,14 @@ namespace Vyperia.Optimizer;
 internal sealed class ProgramLeftover
 {
     public string Kind = "", Path = "", Reason = "";
+    internal StartupEntry? StartupItem;
     public RegistryHive Hive;
     public RegistryView View;
-    public string Label => Kind == "Registry" ? (Hive == RegistryHive.CurrentUser ? "HKCU\\" : "HKLM\\") + Path + " (" + View + ")" : Path;
-    public string Id => Kind + "|" + Hive + "|" + View + "|" + Path;
+    public string Label => StartupItem is not null ? StartupItem.Name + " · " + StartupItem.Source : Kind == "Registry" ? (Hive == RegistryHive.CurrentUser ? "HKCU\\" : "HKLM\\") + Path + " (" + View + ")" : Path;
+    public string Id => StartupItem is not null ? "Startup|" + StartupItem.Removal.Id : Kind + "|" + Hive + "|" + View + "|" + Path;
 }
 
-internal static class ProgramCleanup
+internal static partial class ProgramCleanup
 {
     private const string Uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     private static readonly StringComparer Eq = StringComparer.OrdinalIgnoreCase;
@@ -98,7 +99,8 @@ internal static class ProgramCleanup
     private static bool OwnDirectory(DesktopProgram app, string path, DesktopProgram[] others)
     {
         if (!Directory.Exists(path) || !Roots().Any(root => Under(path, root))) return false;
-        if (!Same(Path.GetFileName(path), app.Name)) return false;
+        if (!Same(Path.GetFileName(path), app.Name) && !RegisteredOwnership(app,path)) return false;
+        if (!SafeProductRoot(path)) return false;
         if (Under(path, Recovery.DefaultFolder) || Under(Recovery.DefaultFolder, path) ||
             Eq.Equals(path, Recovery.DefaultFolder)) return false;
         foreach (var other in others)
@@ -130,7 +132,7 @@ internal static class ProgramCleanup
         var seen = new HashSet<string>(Eq);
         var others = DesktopPrograms.Scan();
         if (others.Any(x => x.Id != app.Id && Same(x.Name, app.Name))) return Array.Empty<ProgramLeftover>();
-        if (KeyName(Product(app.Name)).Length < 5) return Array.Empty<ProgramLeftover>();
+        if (KeyName(Product(app.Name)).Length < 3) return Array.Empty<ProgramLeftover>();
         void AddDir(string? candidate, string why)
         {
             string? path = candidate == null ? null : Full(candidate);
@@ -187,6 +189,26 @@ internal static class ProgramCleanup
             catch (UnauthorizedAccessException) { }
             catch (System.Security.SecurityException) { }
         }
+        // Orphaned autostart entries are only proposed when their command identifies an exact,
+        // product-specific registered folder. Startup removal uses the existing recovery journal.
+        try
+        {
+            var install=Full(app.Location);
+            if(install is not null && SafeProductRoot(install) && Same(Path.GetFileName(install),app.Name)
+                && !others.Any(other=>other.Id!=app.Id && Full(other.Location) is string loc &&
+                    (Eq.Equals(loc,install)||Under(loc,install)||Under(install,loc))))
+            {
+                var journal=new Recovery().Load();
+                foreach(var startup in StartupTools.Scan(journal))
+                {
+                    if(startup.CurrentCommand.Kind=="absent"||journal.Get(startup.Removal.Id) is not null ||
+                        !OwnStartup(startup,install))continue;
+                    var row=new ProgramLeftover {Kind="Startup",Path=startup.Command??startup.Name,StartupItem=startup,Reason="Autostart target inside the registered product folder; restorable in Recovery"};
+                    if(seen.Add(row.Id))results.Add(row);
+                }
+            }
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException) { }
         return results.OrderBy(x => x.Kind).ThenBy(x => x.Path).ToArray();
     }
 
@@ -266,7 +288,13 @@ internal static class ProgramCleanup
                 if (StillInstalled(app)) throw new InvalidOperationException("The product was registered again.");
                 if (!current.TryGetValue(pick.Id, out var row)) throw new InvalidOperationException("The candidate changed. Scan again.");
                 string target = Path.Combine(backup, (++index).ToString("D3"));
-                if (row.Kind == "Folder")
+                if(row.StartupItem is StartupEntry startup)
+                {
+                    if(!startup.Removal.Read().Equals(startup.CurrentCommand))throw new InvalidOperationException("Startup entry changed; scan again.");
+                    new Recovery().Apply(startup.Removal,SavedValue.Missing,startup.CurrentCommand);
+                    File.AppendAllText(Path.Combine(backup,"restore.txt"),"Startup: restore "+startup.Removal.Name+" in Vyperia Recovery."+Environment.NewLine);
+                }
+                else if (row.Kind == "Folder")
                 {
                     if (!OwnDirectory(app, row.Path, DesktopPrograms.Scan()) || !SafeTree(row.Path))
                         throw new InvalidOperationException("Folder is shared, changed, inaccessible, too large to inspect, or contains a junction/symlink.");

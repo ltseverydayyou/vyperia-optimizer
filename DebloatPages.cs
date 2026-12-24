@@ -140,9 +140,10 @@ public partial class MainWindow
         var pager = Split(range, Buttons(prev, next));
         const int pageSize = 16;
         var select = ButtonOf("Select matches", null);
+        Button? recommend = null;
         var search = SearchField(SearchBox("Search apps", appQuery, value => { appQuery = value; appPage = 0; Draw(); }), "Search apps");
         var modes = new WrapPanel();
-        var chips = new[] { "Installed", "All catalog apps" }.Select(name => ButtonOf(name, null)).ToArray();
+        var chips = new[] { "Installed", "Recommended", "All catalog apps" }.Select(name => ButtonOf(name, null)).ToArray();
         foreach (var chip in chips)
         {
             chip.Margin = new Thickness(0, 0, 7, 6);
@@ -160,9 +161,9 @@ public partial class MainWindow
         filters.Margin = new Thickness(0, 0, 0, 9);
         Page.Children.Add(filters);
 
-        var recommend = ButtonOf("Select recommended", () =>
+        recommend = ButtonOf("Select recommended matches", () =>
         {
-            foreach (var app in allowed.Where(app => app.Recommended && !IsKept(app.Id))) appPicks.Add(app);
+            foreach (var row in catalog.Where(row => MatchesFilter(row) && allowed.Contains(row.App) && row.App.Recommended && !IsKept(row.App.Id))) appPicks.Add(row.App);
             Draw();
         });
         recommend.IsEnabled = allowed.Any(app => app.Recommended && !IsKept(app.Id)) && state.RecoveryError is null;
@@ -199,7 +200,8 @@ public partial class MainWindow
             review.IsEnabled = appPicks.Count != 0 && state.RecoveryError is null;
         }
 
-        bool MatchesFilter((StoreApp App, PackageInfo[] Items) row) => (appFilter != "Installed" || row.Items.Length != 0) &&
+        bool MatchesFilter((StoreApp App, PackageInfo[] Items) row) => (appFilter == "All catalog apps" || row.Items.Length != 0) &&
+            (appFilter != "Recommended" || row.App.Recommended && allowed.Contains(row.App)) &&
             (debloatGroup == "All categories" || debloatGroup == row.App.Category) && MatchesApp(row.App, appQuery);
 
         void Draw()
@@ -207,6 +209,7 @@ public partial class MainWindow
             UpdateSummary();
             wall.Children.Clear();
             var matches = catalog.Where(MatchesFilter).ToArray();
+            if (recommend is not null) recommend.IsEnabled = state.RecoveryError is null && matches.Any(row => allowed.Contains(row.App) && row.App.Recommended && !IsKept(row.App.Id));
             select.IsEnabled = state.RecoveryError is null && matches.Any(row => allowed.Contains(row.App) && !IsKept(row.App.Id));
             appPage = Math.Max(0, Math.Min(appPage, (matches.Length - 1) / pageSize));
             int offset = appPage * pageSize;
@@ -231,8 +234,8 @@ public partial class MainWindow
                     action = KeepControls(app.Id, pick);
                 }
                 else if (!installedHere) action = StoreLink(app, "Find in Store");
-                string badge = app.Category + (app.Recommended ? "  ·  Recommended" : "") +
-                    (installedHere ? (allowed.Contains(app) ? "  ·  Installed" : "  ·  Protected by Windows") : "  ·  Not installed");
+                string badge = app.Category + (app.Recommended ? "  ·  Recommended if unused" : "  ·  Optional; review") +
+                    (installedHere ? (allowed.Contains(app) ? "  ·  Installed" : "  ·  Protected dependency") : "  ·  Not installed");
                 DebloatRow(wall, app.Name, app.Description, badge, action, string.Join("\n", app.Packages),
                     row.Items.Select(item => item.Icon).FirstOrDefault(icon => icon is not null), "box");
             }
@@ -280,7 +283,7 @@ public partial class MainWindow
         var rows = Debloat.Apps.Select(app => (App: app, Items: provisioned
             .Where(p => Debloat.Matches(app, p.DisplayName)).ToArray()))
             .Where(row => row.Items.Length != 0).ToArray();
-        provisionPicks.RemoveWhere(app => IsKept(app.Id) || !rows.Any(row => row.App == app));
+        provisionPicks.RemoveWhere(app => IsKept(app.Id) || !rows.Any(row => row.App == app && Debloat.CanDeprovision(row.App,row.Items)));
         var list = new StackPanel();
         var sum = Text("", 12, "Muted");
         sum.VerticalAlignment = VerticalAlignment.Center;
@@ -302,8 +305,8 @@ public partial class MainWindow
             list.Children.Clear();
             UpdateSummary();
             foreach (var row in rows)
-                DebloatRow(list, row.App.Name, row.App.Description, row.App.Category + "  ·  Provisioned",
-                    KeepControls(row.App.Id, DebloatCheck(row.App.Name, provisionPicks.Contains(row.App), value =>
+                DebloatRow(list, row.App.Name, row.App.Description, row.App.Category + (Debloat.CanDeprovision(row.App,row.Items) ? "  ·  Provisioned; manual review" : "  ·  Protected dependency"),
+                    !Debloat.CanDeprovision(row.App,row.Items) ? null : KeepControls(row.App.Id, DebloatCheck(row.App.Name, provisionPicks.Contains(row.App), value =>
                     {
                         if (value && !IsKept(row.App.Id)) provisionPicks.Add(row.App);
                         else provisionPicks.Remove(row.App);
@@ -315,7 +318,7 @@ public partial class MainWindow
 
     private Task RemoveProvisioned((StoreApp App, ProvisionedPackage[] Items)[] catalog)
     {
-        var picks = catalog.Where(row => provisionPicks.Contains(row.App) && !IsKept(row.App.Id)).ToArray();
+        var picks = catalog.Where(row => provisionPicks.Contains(row.App) && !IsKept(row.App.Id) && Debloat.CanDeprovision(row.App,row.Items)).ToArray();
         if (picks.Length == 0 || !Confirm("Remove provisioning for new accounts?",
             "Windows will stop preinstalling these apps for new accounts. Restoring provisioning requires the original packages and any dependencies or licenses.",
             picks.Select(row => row.App.Name), "Remove provisioning", "box")) return Task.CompletedTask;
@@ -482,7 +485,7 @@ public partial class MainWindow
         title.Margin = new Thickness(0, 0, 0, 4);
         info.Children.Add(title);
         info.Children.Add(Body(desc));
-        var meta = Text(badge, 11, "Accent");
+        var meta = GuidanceBadge(badge, badge.IndexOf("Protected", StringComparison.OrdinalIgnoreCase) >= 0 ? "Danger" : badge.IndexOf("Recommended", StringComparison.OrdinalIgnoreCase) >= 0 ? "Accent" : "Muted", detail);
         meta.Margin = new Thickness(0, 5, 0, 0);
         info.Children.Add(meta);
         if (action is not null) action.VerticalAlignment = VerticalAlignment.Center;
@@ -496,8 +499,8 @@ public partial class MainWindow
             row.Children.Add(info);
             left = row;
         }
-        var card = Shell(action is null ? left : Split(left, action), inset: 13);
-        card.Margin = new Thickness(0, 0, 0, 8);
+        var card = Shell(action is null ? left : Split(left, action), inset: 10);
+        card.Margin = new Thickness(0, 0, 0, 6);
         list.Children.Add(card);
     }
 
@@ -520,7 +523,7 @@ public partial class MainWindow
         {
             list.Children.Clear();
             var matches = inventory.GroupBy(item => item.Family, StringComparer.OrdinalIgnoreCase)
-                .Select(group => new { Item = group.First(), Icon = group.Select(item => item.Icon).FirstOrDefault(icon => icon is not null), Protected = group.Any(item => item.NonRemovable) })
+                .Select(group => new { Item = group.First(), Icon = group.Select(item => item.Icon).FirstOrDefault(icon => icon is not null), Protected = group.Any(item => item.NonRemovable || Debloat.IsProtectedName(item.Name)) })
                 .Select(row => new { Row = row, App = Debloat.Apps.FirstOrDefault(a => Debloat.Matches(a, row.Item.Name)) })
                 .Where(row => Contains((row.App?.Name ?? row.Row.Item.DisplayName) + " " + row.Row.Item.Family, inventoryQuery))
                 .OrderBy(row => row.App?.Name ?? row.Row.Item.DisplayName ?? row.Row.Item.Name);
@@ -529,7 +532,7 @@ public partial class MainWindow
                 var package = item.Row.Item;
                 var store = item.App is null ? null : StoreLink(item.App, "Find in Store");
                 DebloatRow(list, item.App?.Name ?? package.DisplayName ?? package.Name, package.Family,
-                    item.Row.Protected ? "Protected by Windows" : "Installed", store, package.FullName, item.Row.Icon, "box");
+                    item.Row.Protected ? "Protected dependency" : item.App is null ? "Installed · Outside removal catalog" : "Installed · Catalog match", store, package.FullName, item.Row.Icon, "box");
             }
             if (list.Children.Count == 0) Notice("No packages match this search.", parent: list);
         }

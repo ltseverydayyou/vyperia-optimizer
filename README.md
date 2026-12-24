@@ -2,7 +2,7 @@
 
 Free, open-source optimizer apps for Windows and Android. Both are available without accounts, ads, or subscriptions.
 
-[Windows EXE](https://github.com/ltseverydayyou/vyperia-optimizer/releases/download/v1.1.1/Vyperia-Optimizer.exe) · [Android APK](https://github.com/ltseverydayyou/vyperia-optimizer/releases/download/v1.2.0-android/Vyperia-Optimizer.apk) · [All releases](https://github.com/ltseverydayyou/vyperia-optimizer/releases)
+[Windows EXE](https://github.com/ltseverydayyou/vyperia-optimizer/releases/download/v1.2.0-windows/Vyperia-Optimizer.exe) · [Android APK](https://github.com/ltseverydayyou/vyperia-optimizer/releases/download/v1.2.0-android/Vyperia-Optimizer.apk) · [All releases](https://github.com/ltseverydayyou/vyperia-optimizer/releases)
 
 ## Android
 
@@ -13,7 +13,7 @@ The Android app supports Android 8.0 and later. It offers optional Shizuku acces
 ## Windows features
 
 - **Windows tweaks and six presets** for gaming, privacy, browsers, and File Explorer. Includes the classic Windows 11 right-click menu, Explorer thumbnails and tooltips, and shortcut naming. Search the catalog and restore original values from Recovery.
-- **186 debloat entries** covering optional Windows apps, promoted software, and manufacturer utilities. The current-user and installed-package views show local app icons. Review selected catalog apps before uninstalling. Keep selections persist across restarts and exclude apps from bulk selection. The Desktop programs tab lists registered Win32/MSI programs, with a guided uninstall and leftover-cleanup workflow, supported silent uninstall, and separate Keep controls. Use Reinstall to register a remaining package or open Microsoft Store.
+- **187 debloat entries** covering optional Windows apps, promoted software, and manufacturer utilities. The current-user and installed-package views show local app icons. Review selected catalog apps before uninstalling. Keep selections persist across restarts and exclude apps from bulk selection. The Desktop programs tab lists registered Win32/MSI programs, with a guided uninstall and leftover-cleanup workflow, supported silent uninstall, and separate Keep controls. Use Reinstall to register a remaining package or open Microsoft Store.
 - **Windows provisioning** controls for packages Windows preinstalls when new accounts are created.
 - **26 optional feature entries** using Windows servicing to disable or restore components where available.
 - **Power plans** for Balanced, Power Saver, High Performance, and Ultimate Performance where Windows exposes their templates. Edit screen and sleep timers, AC and battery power modes, and per-app GPU preferences.
@@ -38,11 +38,31 @@ Vyperia reads your current Windows settings. Select the changes you want and rev
 
 Preferences and original setting backups are stored in `%LOCALAPPDATA%\Vyperia\Optimizer`. Windows usually retains tweaks after a restart. Enable **Run Vyperia at sign-in** in Settings only if you want the app to launch or apply your selected sign-in actions.
 
+### Tweak recommendations
+
+Cards show their purpose (such as Performance, Debloat, Privacy or Desktop), the current and target settings, and a recommendation level. **Recommended** is a curated list of generally low-risk preferences; **Optional** reflects personal customization; **Situational** indicates specific use cases with compatibility or functionality tradeoffs; **Not recommended** flags settings that can weaken important protection, recovery or functionality. None guarantee additional FPS. Filter by recommendation, search by purpose or name, and choose specific changes. The "Select recommended" button stages only matching, available, low-risk, non-deliberate changes; it never applies them without review. Actual setting values, explanations, scope and recovery remain visible.
+
+The startup animation uses the existing theme and real initialization stages. It follows Windows animation preferences by default; Settings can explicitly animate the startup screen or disable it. High contrast stays static. It never creates a separate startup window. Tray-only sign-in launches remain silent when configured.
+
 ### Power
 
 Use the Power page to select an installed plan. If a standard plan is missing, choose a template and use **Add plan**. Windows may expose only Balanced on Modern Standby devices. The AC and battery power-mode controls are available when Windows supports them.
 
 Performance plans may increase heat and battery use. Timer values use minutes, with **0** meaning **Never**. Recovery saves original plan choices, timers, and power modes.
+
+### Performance Lab (Windows 1.2.0)
+
+The Performance Lab samples CPU, RAM, Windows GPU engine counters and running desktop applications on demand. No persistent monitor or RAM-cleaning loop is installed. GPU load represents the busiest reported engine, not total GPU utilization; dedicated allocation is aggregated across reported adapters. Hardware without compatible counters shows unavailable.
+
+Native power settings are discovered from Windows for the active plan and selected AC/DC source. Processor energy preference, frequency-state bounds, boost, core parking, hybrid processor settings, PCIe link policy and wireless power policy use the Windows power APIs. Hybrid controls require heterogeneous CPU cores. Numeric ranges and enumerated indices are validated; unsupported settings are omitted. Gaming, Balanced and Efficiency are reviewable suggestions, never automatically applied. Select individual policies, confirm their current and requested values, then apply. The original-value recovery journal records each change and verifies it by reading the value back. Completed changes are rolled back when a batch fails if the values have not been independently modified. Firmware and drivers ultimately determine whether a policy affects performance or power consumption.
+
+Select a running desktop app to request Above Normal or Below Normal CPU priority. System executables, other sessions, and realtime/high priority are excluded. The process identity and current priority are rechecked before modifying it. Changes are temporary for the process; restore from the app or allow it to exit. Normal exit attempts to restore priorities changed during the Optimizer session. Windows graphics preference uses the existing Recovery-backed per-executable feature; it cannot force an arbitrary game to switch rendering APIs.
+
+The CPU/memory benchmark reports medians of three trials and supports a persistent user-selected baseline. The optional storage test writes and flushes a temporary 32 MiB file and deletes it immediately. Measurements vary with other workloads, thermal state, and power source; they are not game FPS results.
+
+On a Windows machine, build first, then run `tests/Test-WindowsPerformance.ps1`. Its power write tests use an inactive duplicate plan that is removed afterward. No active-plan changes are made. It also checks a disposable process and actual benchmarks.
+
+References: [Microsoft processor power management](https://learn.microsoft.com/windows-hardware/customize/power-settings/configure-processor-power-management-options), [power management API](https://learn.microsoft.com/windows/win32/power/power-management-functions), [processor efficiency class](https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-processor_relationship).
 
 ### App resolution
 
@@ -68,7 +88,7 @@ Additional reference material: [WinUtil tweak catalog](https://github.com/ChrisT
 
 ### Debloat and recovery
 
-Catalog matching supports explicitly listed legacy package-name suffixes, with a second Windows inventory check before removal. Desktop uninstall uses the registered vendor/MSI engine and waits for its exit. The uninstaller verifies the program is no longer registered before enabling leftover cleanup. Exact product-name folders and registry keys are previewed and require explicit selection; files are quarantined, registry keys exported, and backups can be reviewed or permanently deleted. Verified stale non-MSI registrations can be backed up and removed. Cleanup is conservative: shared folders, ambiguous product matches, links, cross-drive folder moves, and inaccessible items may be skipped. No bulk desktop uninstall is performed.
+Catalog matching supports explicitly listed legacy package-name suffixes, with a second Windows inventory check before removal. Desktop uninstall uses the registered vendor/MSI engine and waits for its exit. The uninstaller verifies the program is no longer registered before enabling leftover cleanup. Exact product-name folders and registry keys are previewed and require explicit selection; files are quarantined, registry keys exported, and backups can be reviewed or permanently deleted. Verified stale non-MSI registrations can be backed up and removed. Cleanup is conservative: shared folders, ambiguous product matches, links, cross-drive folder moves, and inaccessible items may be skipped. No bulk desktop uninstall is performed. Force Uninstall is a last-resort option for a verified exclusive desktop install. It bypasses the vendor, quarantines the installation folder, exports its exact registry entry, backs up owned startup targets and then scans for reviewed leftovers. Shared, MSI, protected, running, service-bound or ambiguous installations are blocked. Backups are recoverable and do not release disk space until you explicitly purge them.
 
 Removing an app may remove its local data. Reinstall availability depends on Windows and Microsoft Store. Removing provisioning affects future accounts and requires the original packages and any dependencies or licenses to reverse.
 

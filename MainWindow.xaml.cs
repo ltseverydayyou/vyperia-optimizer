@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         VersionLabel.Text = "Vyperia Optimizer  ·  v" + DesktopIntegration.Version;
         foreach (var item in new[]
         {
-            (Overview, "home"), (Tweaks, "sliders"), (Apps, "box"), (Power, "bolt"), (ResolutionPage, "layout"),
+            (Overview, "home"), (PerformancePage, "activity"), (Tweaks, "sliders"), (Apps, "box"), (Power, "bolt"), (ResolutionPage, "layout"),
             (Startup, "timer"), (DownloadsPage, "download"), (CleanerPage, "clean"),
             (FilePage, "lock"), (DiskPage, "disk"), (Network, "network"), (HostsPage, "network"),
             (RegistryPage, "shield"), (HardwarePage, "memory"), (IntegratorPage, "layout"),
@@ -88,7 +88,8 @@ public partial class MainWindow : Window
         RefreshButton.Content = DrawIcon("refresh", 15);
         RefreshButton.Click += (_, _) =>
         {
-            if (section == HardwarePage) _ = ReadHardware();
+            if (section == PerformancePage) _ = ReadPerformance();
+            else if (section == HardwarePage) _ = ReadHardware();
             else if (section == DiskPage) _ = ReadDisk();
             else if (section == HostsPage && !hostsChanged) _ = LoadHosts();
             else if (section == ResolutionPage) RefreshResolution();
@@ -99,6 +100,7 @@ public partial class MainWindow : Window
             if (section == DiskPage && IsVisible && WindowState != WindowState.Minimized && !busy) _ = ReadDisk();
         };
         Scroll.SizeChanged += (_, _) => ResizeGrids();
+        Scroll.ScrollChanged += (_, e) => { if (Math.Abs(e.ViewportWidthChange)>0.5) ResizeGrids(); };
         Loaded += async (_, _) =>
         {
             if (firstShown) return;
@@ -140,6 +142,7 @@ public partial class MainWindow : Window
         if (launchAction == "--cleaner") section = CleanerPage;
         if (launchAction == "--hardware") section = HardwarePage;
         if (launchAction == "--updates") section = SettingsPage;
+        if (args.Contains("--performance")) section = PerformancePage;
         if (args.Contains("--tweaks")) section = Tweaks;
         if (args.Contains("--recovery")) section = RecoveryPage;
         if (args.Contains("--startup-page")) section = Startup;
@@ -195,6 +198,8 @@ public partial class MainWindow : Window
         section = dest;
         Scroll.ScrollToTop();
         Render();
+        AnimatePage();
+        if (section == PerformancePage) _ = ReadPerformance();
         if ((section == Apps && DebloatNeedsScan) || (section == Network && dnsAdapters is null) ||
             (section == DownloadsPage && downloadIcons is null)) _ = Refresh();
         if (section == HardwarePage && hardwareReport is null) _ = ReadHardware();
@@ -210,6 +215,7 @@ public partial class MainWindow : Window
         switch (section)
         {
             case Overview: ShowOverview(); break;
+            case PerformancePage: ShowPerformance(); break;
             case Tweaks: ShowTweaks(); break;
             case Apps: ShowApps(); break;
             case Power: ShowPower(); break;
@@ -281,6 +287,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        RestoreTemporaryPriorities();
         diskTimer.Stop();
         if (trayMenu is not null) trayMenu.IsOpen = false;
         tray?.Dispose();

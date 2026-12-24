@@ -404,6 +404,7 @@ internal static partial class Catalog
         if (id == Power.Id) return Power;
         if (id == PowerControls.PluggedMode.Id) return PowerControls.PluggedMode;
         if (id == PowerControls.BatteryMode.Id) return PowerControls.BatteryMode;
+        if (id.StartsWith("perf:", StringComparison.Ordinal)) return PerformanceTuning.Resolve(id);
         if (id.StartsWith("power:", StringComparison.Ordinal)) return TimeoutSetting.Resolve(id);
         if (id.StartsWith("startup:", StringComparison.OrdinalIgnoreCase)) return RunEntry(id.Substring(8));
         if (id == HostsSetting.Instance.Id) return HostsSetting.Instance;

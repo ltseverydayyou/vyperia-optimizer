@@ -115,6 +115,12 @@ internal static class PowerControls
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetSystemPowerStatus(out PowerStatus status);
 
+    internal static (int Percent,bool Plugged,bool Charging)? BatterySnapshot()
+    {
+        if(!GetSystemPowerStatus(out var status)||status.Battery==255||(status.Battery&128)!=0||status.Percent>100)return null;
+        return (status.Percent,status.Ac==1,(status.Battery&8)!=0);
+    }
+
     internal static bool HasBattery => GetSystemPowerStatus(out var status) && status.Battery != 255 && (status.Battery & 128) == 0;
 
     internal static Guid ReadMode(bool ac)

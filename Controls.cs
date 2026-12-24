@@ -39,7 +39,21 @@ public partial class MainWindow
         return new Border
         {
             Background = ColorOf(bg), BorderBrush = ColorOf("Stroke"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10), Padding = new Thickness(inset), Child = content
+            CornerRadius = new CornerRadius(3,12,12,3), Padding = new Thickness(inset), Child = content
+        };
+    }
+
+    private Border GuidanceBadge(string text, string tone = "Muted", string? tooltip = null)
+    {
+        var label=Text(text,10.5,tone,bold:true);
+        label.TextWrapping=TextWrapping.Wrap;
+        return new Border
+        {
+            Child=label, Background=ColorOf(tone=="Danger"?"DangerSoft":tone=="Accent"?"AccentSoft":"PanelDeep"),
+            BorderBrush=ColorOf(tone=="Accent"?"AccentBorder":"Stroke"),BorderThickness=new Thickness(1),
+            CornerRadius=new CornerRadius(3,8,3,8),Padding=new Thickness(7,3,7,3),
+            Margin=new Thickness(0,0,5,4),HorizontalAlignment=HorizontalAlignment.Left,
+            ToolTip=tooltip
         };
     }
 
@@ -47,7 +61,7 @@ public partial class MainWindow
     {
         return new Border
         {
-            Width = size, Height = size, Background = ColorOf("AccentSoft"), CornerRadius = new CornerRadius(7),
+            Width = size, Height = size, Background = ColorOf("AccentSoft"), CornerRadius = new CornerRadius(3,10,3,10),
             HorizontalAlignment = HorizontalAlignment.Left,
             Child = DrawIcon(name, size * 0.52, "Accent")
         };
@@ -68,7 +82,7 @@ public partial class MainWindow
         {
             "settings" => "M12,3 L14,5 17,5 19,8 18,11 20,13 19,16 16,17 15,20 11,21 9,19 6,19 4,16 5,13 3,11 4,8 7,7 8,4 Z M12,9 A3,3 0 1 1 11.99,9",
             "exit" => "M10,4 H5 V20 H10 M9,12 H21 M17,8 L21,12 17,16",
-            "home" => "M 3,11 L 12,3 L 21,11 M 5,10 L 5,21 L 19,21 L 19,10 M 9,21 L 9,15 L 15,15 L 15,21",
+            "activity" => "M2,13 H6 L9,5 L13,19 L16,10 L18,13 H22", "home" => "M 3,11 L 12,3 L 21,11 M 5,10 L 5,21 L 19,21 L 19,10 M 9,21 L 9,15 L 15,15 L 15,21",
             "sliders" => "M 3,5 L 9,5 M 13,5 L 21,5 M 11,3 L 11,7 M 3,12 L 14,12 M 18,12 L 21,12 M 16,10 L 16,14 M 3,19 L 6,19 M 10,19 L 21,19 M 8,17 L 8,21",
             "box" => "M 4,8 L 12,4 L 20,8 L 20,17 L 12,21 L 4,17 Z M 4,8 L 12,12 L 20,8 M 12,12 L 12,21 M 8,6 L 16,10",
             "bolt" => "M 13,2 L 4,14 L 11,14 L 10,22 L 20,10 L 13,10 Z",
@@ -148,7 +162,7 @@ public partial class MainWindow
 
     private void ResizeGrids()
     {
-        double width = Math.Max(0, Scroll.ViewportWidth - 46);
+        double width = Math.Max(0, Scroll.ActualWidth - Page.Margin.Left - Page.Margin.Right - SystemParameters.VerticalScrollBarWidth);
         foreach (var item in grids)
             item.Grid.Columns = Math.Min(item.Target, width >= 850 ? 3 : width >= 530 ? 2 : 1);
     }

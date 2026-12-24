@@ -105,8 +105,30 @@ internal static class Debloat
     public static PackageInfo[] Installed(StoreApp app, IEnumerable<PackageInfo> inventory) =>
         inventory.Where(p => Matches(app, p.Name)).ToArray();
 
+    // Keep platform dependencies, sign-in, shell and the package servicing stack
+    // out of bulk removal even if an old catalog or Windows reports them removable.
+    private static readonly HashSet<string> CriticalNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.WindowsStore", "Microsoft.StorePurchaseApp", "Microsoft.DesktopAppInstaller",
+        "Microsoft.Win32WebViewHost", "Microsoft.MicrosoftEdge.Stable", "Microsoft.GamingServices",
+        "Microsoft.BingSearch", "Microsoft.StartExperiencesApp", "Microsoft.WidgetsPlatformRuntime",
+        "Microsoft.AAD.BrokerPlugin", "Microsoft.AccountsControl", "Microsoft.SecHealthUI",
+        "Microsoft.Windows.CloudExperienceHost", "Microsoft.Windows.ShellExperienceHost",
+        "Microsoft.Windows.StartMenuExperienceHost", "Microsoft.Windows.ContentDeliveryManager",
+        "windows.immersivecontrolpanel", "Microsoft.UI.Xaml.CBS", "Microsoft.Services.Store.Engagement"
+    };
+    public static bool IsProtectedName(string name) =>
+        CriticalNames.Contains(name) ||
+        new[] { "Microsoft.VCLibs.", "Microsoft.NET.Native.", "Microsoft.UI.Xaml.",
+            "Microsoft.WindowsAppRuntime.", "MicrosoftWindows.Client.", "Microsoft.Winget." }
+            .Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+
+    public static bool CanDeprovision(StoreApp app, ProvisionedPackage[] chosen) =>
+        Apps.Contains(app) && chosen.Length != 0 &&
+        chosen.All(p => !IsProtectedName(p.DisplayName) && Matches(app,p.DisplayName));
+
     public static bool CanRemove(StoreApp app, PackageInfo[] chosen) => Apps.Contains(app) && chosen.Length != 0 &&
-        chosen.All(p => !p.NonRemovable && Matches(app, p.Name));
+        chosen.All(p => !p.NonRemovable && !IsProtectedName(p.Name) && Matches(app, p.Name));
 
     public static Task<OpResult[]> RemoveApps(IReadOnlyList<(StoreApp App, PackageInfo[] Items)> picks)
     {
@@ -119,7 +141,7 @@ internal static class Debloat
         }
         input.Append("); ");
         return WindowsTools.Query<OpResult[]>(input.ToString() + @"
-$local = @(" + CurrentApps + @")
+
 function Test-AppName($name, $row) {
     if ($row.Names -contains $name) { return $true }
     foreach ($suffix in $row.Suffixes) { if ($name.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
@@ -128,7 +150,7 @@ function Test-AppName($name, $row) {
 $out = @(foreach($row in $rows) {
     $changed=$false
     try {
-        $entries=@($local | Where-Object { (Test-AppName $_.Name $row) })
+        $entries=@(" + CurrentApps + @" | Where-Object { (Test-AppName $_.Name $row) })
         if ($entries.Count -ne $row.Full.Count -or @($entries | Where-Object { $row.Full -notcontains $_.PackageFullName }).Count -gt 0) {
             throw 'The installed package changed. Refresh the list and try again.'
         }
@@ -180,15 +202,14 @@ if ($families | Where-Object { $after -notcontains $_ }) {
         var input = new StringBuilder("$rows=@(");
         foreach (var row in picks)
         {
-            if (!Apps.Contains(row.App) || row.Items.Length == 0 ||
-                row.Items.Any(p => !Matches(row.App, p.DisplayName)))
+            if (!CanDeprovision(row.App, row.Items))
                 throw new InvalidOperationException("Review the list of provisioned apps.");
             input.Append("[pscustomobject]@{Id=").Append(Quote(row.App.Id)).Append(";Names=").Append(PsNames(row.App)).Append(";Suffixes=").Append(PsSuffixes(row.App))
                 .Append(";Full=").Append(PsArray(row.Items.Select(p => p.PackageName))).Append("};");
         }
         input.Append("); ");
         return WindowsTools.Query<OpResult[]>(input.ToString() + @"
-$local = @(Get-AppxProvisionedPackage -Online)
+
 function Test-AppName($name, $row) {
     if ($row.Names -contains $name) { return $true }
     foreach ($suffix in $row.Suffixes) { if ($name.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
@@ -197,7 +218,7 @@ function Test-AppName($name, $row) {
 $out = @(foreach ($row in $rows) {
     $changed=$false
     try {
-        $entries=@($local | Where-Object { (Test-AppName $_.DisplayName $row) })
+        $entries=@(Get-AppxProvisionedPackage -Online | Where-Object { (Test-AppName $_.DisplayName $row) })
         if ($entries.Count -ne $row.Full.Count -or @($entries | Where-Object { $row.Full -notcontains $_.PackageName }).Count -gt 0) {
             throw 'The provisioned package changed. Scan again before removing it.'
         }

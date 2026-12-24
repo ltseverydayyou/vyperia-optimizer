@@ -41,6 +41,7 @@ internal static class DesktopIntegration
         SetCurrentProcessExplicitAppUserModelID(AppId);
         var list = new JumpList();
         AddTask(list, "Open Vyperia Optimizer", "--show", "Open the main window");
+        AddTask(list, "Performance lab", "--performance", "Sample resources and review native power policies");
         AddTask(list, "Review gaming preset", "--gaming", "Review changes for the gaming preset");
         AddTask(list, "Manage power plans", "--power", "Open Windows power plans and power modes");
         AddTask(list, "App resolution", "--resolution", "Resize running windows or use saved game launch options");
@@ -62,7 +63,7 @@ internal static class DesktopIntegration
             Description = desc, WorkingDirectory = Path.GetDirectoryName(Executable)
         });
 
-    private static readonly string[] Actions = { "--show", "--power", "--resolution", "--debloat", "--gaming", "--cleaner", "--hardware", "--updates", "--startup" };
+    private static readonly string[] Actions = { "--show", "--performance", "--power", "--resolution", "--debloat", "--gaming", "--cleaner", "--hardware", "--updates", "--startup" };
 
     internal static string ActionFor(string[] args) => Actions.FirstOrDefault(args.Contains) ?? "--show";
 

@@ -10,6 +10,7 @@ final class Appearance {
     private static final String KEY = "theme";
     static final String CUSTOM = "Custom";
     static final Theme[] PRESETS = {
+            new Theme("Vyperia", 0xFF100B1A, 0xFFB99BFF),
             new Theme("Black", 0xFF000000, 0xFFE1E6ED),
             new Theme("Blurple", 0xFF101220, 0xFF9096FF),
             new Theme("Midnight Purple", 0xFF100A17, 0xFFD3A6FF),
@@ -85,7 +86,7 @@ final class Appearance {
         return Math.max(x, y) / Math.min(x, y);
     }
 
-    private static int mix(int a, int b, float ratio) {
+    static int mix(int a, int b, float ratio) {
         return Color.rgb(interpolate(Color.red(a), Color.red(b), ratio),
                 interpolate(Color.green(a), Color.green(b), ratio), interpolate(Color.blue(a), Color.blue(b), ratio));
     }

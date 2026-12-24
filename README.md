@@ -2,7 +2,7 @@
 
 Free, open-source optimizer apps for Windows and Android. Both are available without accounts, ads, or subscriptions.
 
-[Windows EXE](https://github.com/ltseverydayyou/vyperia-optimizer/releases/latest/download/Vyperia-Optimizer.exe) · [Android APK](https://github.com/ltseverydayyou/vyperia-optimizer/releases/latest/download/Vyperia-Optimizer.apk) · [Release notes](https://github.com/ltseverydayyou/vyperia-optimizer/releases/latest)
+[Windows EXE](https://github.com/ltseverydayyou/vyperia-optimizer/releases/download/v1.1.1/Vyperia-Optimizer.exe) · [Android APK](https://github.com/ltseverydayyou/vyperia-optimizer/releases/download/v1.2.0-android/Vyperia-Optimizer.apk) · [All releases](https://github.com/ltseverydayyou/vyperia-optimizer/releases)
 
 ## Android
 

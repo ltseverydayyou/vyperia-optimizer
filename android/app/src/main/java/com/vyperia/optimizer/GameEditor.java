@@ -26,13 +26,12 @@ final class GameEditor {
     private final Point converted = new Point();
     private String convertedScale;
 
-    GameEditor(MainActivity ui, String name, String mode, GameTuning current, BiConsumer<GameTuning, Boolean> apply) {
+    GameEditor(MainActivity ui, OptimizerState.App app, String mode, GameTuning current, BiConsumer<GameTuning, Boolean> apply) {
         this.ui = ui;
         size = displaySize(ui);
         LinearLayout form = ui.column();
         form.setPadding(ui.dp(22), ui.dp(12), ui.dp(22), ui.dp(10));
-        ui.push(form, ui.text(dimensions(size.x, size.y) + " display · " + DeviceOptions.title(mode) + " mode",
-                13, ui.muted, false));
+        ui.appIdentity(form, app.pkg(), app.name, dimensions(size.x, size.y) + " display \u00b7 " + DeviceOptions.title(mode) + " mode");
         ui.gap(form, 8);
         usePixels = check("Enter width and height in pixels", false);
         if (size.x > 0 && size.y > 0) ui.push(form, usePixels);
@@ -85,11 +84,12 @@ final class GameEditor {
         scroll.addView(form);
         form.setFocusableInTouchMode(true);
         form.requestFocus();
-        AlertDialog dialog = new AlertDialog.Builder(ui).setTitle(name + " · Resolution and FPS").setView(scroll)
+        AlertDialog dialog = new AlertDialog.Builder(ui).setTitle(app.name + " \u00b7 Resolution and FPS").setView(scroll)
                 .setNegativeButton("Cancel", null).setPositiveButton("Review", null).create();
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         dialog.show();
+        ui.styleDialog(dialog);
         updatePreview();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             GameTuning next;

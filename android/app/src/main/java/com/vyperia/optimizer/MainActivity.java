@@ -63,7 +63,11 @@ public final class MainActivity extends Activity {
     private static final int ROOT = 5;
     private static final int DEVELOPER = 6;
     private static final int ANDROID = 7;
-    private static final int CORNER = 5;
+    private static final int CORNER = 10;
+    private static final String[] TOOL_DESCRIPTIONS = {
+            "Profiles & system", "Games & frame rate", "Power & charging", "Connectivity & latency",
+            "Scaling & refresh", "Kernel & hardware", "Developer tools", "System utilities"};
+    private static final String[] TOOL_ICONS = {"tune", "game", "battery", "wifi", "display", "chip", "code", "apps"};
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Set<Cleaner.Entry> selected = new LinkedHashSet<>();
@@ -75,6 +79,7 @@ public final class MainActivity extends Activity {
     private SystemTools systemTools;
     private ShizukuAccess access;
     private ShizukuDownloads downloads;
+    private AppIcons appIcons;
     private Appearance appearance;
     IOptimizerShell shell;
     private boolean cacheOnly, busy, destroyed;
@@ -99,6 +104,8 @@ public final class MainActivity extends Activity {
     int text, muted;
     private int bg, panel, raised, line, accent, accentInk, accentSoft;
     private boolean light;
+    private boolean animateNext = true;
+    private boolean showToolPicker = true;
 
 
     @Override public void onCreate(Bundle saved) {
@@ -107,6 +114,7 @@ public final class MainActivity extends Activity {
         setTheme(appearance.light ? R.style.OptimizerLight : R.style.OptimizerDark);
         super.onCreate(saved);
         state = new OptimizerState(getApplicationContext());
+        appIcons = new AppIcons(this);
         tools = new TweakTools(this);
         rootTools = new RootTools(this);
         systemTools = new SystemTools(this);
@@ -116,6 +124,7 @@ public final class MainActivity extends Activity {
             page = saved.getInt("page");
             lastPage = saved.getInt("lastPage");
             toolTab = saved.getInt("toolTab");
+            showToolPicker = saved.getBoolean("toolPicker", true);
             graphicsQuery = saved.getString("graphicsQuery", "");
             onlyGames = saved.getBoolean("onlyGames", true);
             filter = saved.getInt("filter");
@@ -132,6 +141,7 @@ public final class MainActivity extends Activity {
         out.putInt("page", page);
         out.putInt("lastPage", lastPage);
         out.putInt("toolTab", toolTab);
+        out.putBoolean("toolPicker", showToolPicker);
         out.putString("graphicsQuery", graphicsQuery);
         out.putBoolean("onlyGames", onlyGames);
         out.putInt("filter", filter);
@@ -155,6 +165,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         access.stop();
+        downloads.pause();
         super.onStop();
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration config) {
@@ -165,6 +176,7 @@ public final class MainActivity extends Activity {
         destroyed = true;
         access.close();
         downloads.close();
+        if (appIcons != null) appIcons.close();
         main.removeCallbacksAndMessages(null);
         worker.shutdown();
         super.onDestroy();
@@ -193,7 +205,8 @@ public final class MainActivity extends Activity {
         v.setTextSize(size);
         v.setTextColor(color);
         v.setIncludeFontPadding(false);
-        if (bold) v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        v.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        v.setLineSpacing(dp(2), 1f);
         return v;
     }
     private GradientDrawable fill(int color, int radius, int border) {
@@ -201,6 +214,58 @@ public final class MainActivity extends Activity {
         v.setColor(color);
         v.setCornerRadius(dp(radius));
         if (border != 0) v.setStroke(dp(1), border);
+        return v;
+    }
+    private GradientDrawable surface(int start, int end, int radius, int border) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{start, end});
+        d.setCornerRadius(dp(radius));
+        if (border != 0) d.setStroke(dp(1), border);
+        return d;
+    }
+    private GradientDrawable sheet(int color, int top, int bottom, int border) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadii(new float[]{dp(top),dp(top),dp(top),dp(top),
+                dp(bottom),dp(bottom),dp(bottom),dp(bottom)});
+        if (border != 0) d.setStroke(dp(1), border);
+        return d;
+    }
+    private Drawable surfaceTouch(int start, int end, int radius, int border) {
+        return new RippleDrawable(ColorStateList.valueOf(light ? 0x18000000 : 0x26FFFFFF),
+                surface(start, end, radius, border), null);
+    }
+    private void pressMotion(View view, float heldScale) {
+        view.setOnTouchListener((v, event) -> {
+            if (!motion()) return false;
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    v.animate().cancel();
+                    v.animate().scaleX(heldScale).scaleY(heldScale).setDuration(80).start();
+                    break;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                case android.view.MotionEvent.ACTION_UP:
+                    v.animate().cancel();
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(180)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(1.05f)).start();
+                    break;
+            }
+            return false;
+        });
+    }
+    private boolean motion() {
+        return prefs.getBoolean("interface_motion", true) && android.animation.ValueAnimator.areAnimatorsEnabled();
+    }
+    private void enterMotion(View view, float distance, long duration) {
+        if (!motion()) return;
+        view.animate().cancel();
+        view.setAlpha(0f);
+        view.setTranslationY(dp(distance));
+        view.animate().alpha(1f).translationY(0f).setDuration(duration)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f)).start();
+    }
+    private TextView overline(String label) {
+        TextView v = text(label, 10, accent, true);
+        v.setLetterSpacing(.15f);
         return v;
     }
     private Drawable touch(int color, int radius, int border) {
@@ -216,7 +281,8 @@ public final class MainActivity extends Activity {
         view.setGravity(Gravity.CENTER);
         view.setPadding(dp(11), dp(9), dp(11), dp(9));
         view.setMinHeight(dp(48));
-        view.setBackground(touch(primary ? appearance.theme.accent : raised, CORNER, primary ? 0 : line));
+        view.setBackground(touch(primary ? appearance.theme.accent : raised, primary ? 24 : 9, primary ? 0 : line));
+        pressMotion(view, .965f);
         view.setOnClickListener(v -> { if (!busy) action.run(); });
         view.setFocusable(true);
         return view;
@@ -230,8 +296,8 @@ public final class MainActivity extends Activity {
     }
     LinearLayout card(LinearLayout parent) {
         LinearLayout card = column();
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackground(fill(panel, CORNER, line));
+        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.setBackground(sheet(panel, 19, 19, 0));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(12);
         parent.addView(card, lp);
@@ -248,14 +314,21 @@ public final class MainActivity extends Activity {
         search.setText(value);
         search.setPadding(dp(13), dp(8), dp(13), dp(8));
         search.setMinHeight(dp(46));
-        search.setBackground(fill(panel, CORNER, line));
+        search.setBackground(fill(raised, 24, 0));
         return search;
     }
     private void heading(String title, String desc) {
-        TextView heading = text(title, 32, text, true);
-        heading.setLetterSpacing(-.025f);
+        LinearLayout titleRow = row();
+        View lineMark = new View(this);
+        lineMark.setBackground(fill(accent, 2, 0));
+        titleRow.addView(lineMark, new LinearLayout.LayoutParams(dp(3), dp(28)));
+        space(titleRow);
+        TextView heading = text(title, 34, text, true);
+        heading.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        heading.setLetterSpacing(-.045f);
         if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
-        push(body, heading);
+        weight(titleRow, heading);
+        push(body, titleRow);
         if (desc != null && !desc.isEmpty()) {
             gap(body, 5);
             push(body, text(desc, 14, muted, false));
@@ -264,18 +337,42 @@ public final class MainActivity extends Activity {
     }
 
     void cardText(LinearLayout card, String title, String desc) {
-        push(card, text(title, 17, text, true));
+        LinearLayout header = row();
+        Icon emblem = new Icon(sectionIcon(title), accent);
+        emblem.setBackground(fill(accentSoft, 9, 0));
+        header.addView(emblem, new LinearLayout.LayoutParams(dp(31), dp(31)));
+        space(header);
+        weight(header, text(title, 17, text, true));
+        push(card, header);
         if (desc != null && !desc.isEmpty()) {
             gap(card, 5);
             push(card, text(desc, 13, muted, false));
         }
     }
 
+    private String sectionIcon(String title) {
+        String key = title.toLowerCase(Locale.ROOT);
+        if (key.contains("battery") || key.contains("power") || key.contains("charg")) return "battery";
+        if (key.contains("graphics") || key.contains("frame") || key.contains("game")) return "game";
+        if (key.contains("network") || key.contains("dns") || key.contains("wifi") || key.contains("latency")) return "wifi";
+        if (key.contains("cpu") || key.contains("gpu") || key.contains("kernel")) return "chip";
+        if (key.contains("storage") || key.contains("disk") || key.contains("clean")) return "storage";
+        if (key.contains("memory") || key.contains("zram") || key.contains("reclaim")) return "memory";
+        if (key.contains("therm") || key.contains("cool")) return "thermal";
+        if (key.contains("backup") || key.contains("recover") || key.contains("safe")) return "shield";
+        if (key.contains("display") || key.contains("resolution") || key.contains("refresh")) return "display";
+        if (key.contains("benchmark") || key.contains("measure") || key.contains("monitor")) return "home";
+        if (key.contains("root") || key.contains("shizuku") || key.contains("permission")) return "key";
+        if (key.contains("app") || key.contains("package")) return "apps";
+        if (key.contains("compile") || key.contains("develop")) return "code";
+        return "tune";
+    }
     void control(LinearLayout parent, String title, String desc, String value, Runnable action) {
         LinearLayout item = row();
-        item.setPadding(dp(11), dp(10), dp(9), dp(10));
+        item.setPadding(dp(13), dp(12), dp(11), dp(12));
         item.setMinimumHeight(dp(48));
-        item.setBackground(touch(raised, CORNER, line));
+        item.setBackground(touch(raised, 7, 0));
+        pressMotion(item, .985f);
         LinearLayout labels = column();
         push(labels, text(title, 14, text, true));
         if (desc != null && !desc.isEmpty()) {
@@ -285,8 +382,10 @@ public final class MainActivity extends Activity {
         weight(item, labels);
         if (value != null) {
             space(item);
-            TextView current = text(value, 12, Appearance.legible(accent, raised), true);
-            current.setMaxWidth(dp(94));
+            TextView current = text(value, 12, Appearance.legible(accent, accentSoft), true);
+            current.setPadding(dp(8), dp(5), dp(8), dp(5));
+            current.setBackground(fill(accentSoft, 22, 0));
+            current.setMaxWidth(dp(110));
             current.setGravity(Gravity.END);
             item.addView(current);
         }
@@ -331,14 +430,20 @@ public final class MainActivity extends Activity {
         top.setPadding(dp(18), dp(8), dp(18), dp(8));
         ImageView mark = new ImageView(this);
         mark.setImageResource(R.drawable.ic_vyperia);
-        mark.setBackground(fill(getColor(R.color.vyperia_icon_background), CORNER, 0));
+        mark.setBackground(fill(accentSoft, 13, 0));
         top.addView(mark, new LinearLayout.LayoutParams(dp(38), dp(38)));
         space(top);
-        TextView brand = text("Vyperia Optimizer", 16, text, true);
-        brand.setLetterSpacing(.005f);
-        weight(top, brand);
+        LinearLayout identity = column();
+        TextView brand = text("Vyperia", 22, text, true);
+        brand.setLetterSpacing(-.04f);
+        push(identity, brand);
+        TextView edition = text("OPTIMIZER     " + version(), 9, muted, true);
+        edition.setLetterSpacing(.10f);
+        push(identity, edition);
+        weight(top, identity);
         Icon settings = new Icon(page == 5 ? "back" : "settings", accent);
-        settings.setBackground(touch(raised, CORNER, line));
+        settings.setBackground(touch(raised, 24, 0));
+        pressMotion(settings, .91f);
         settings.setContentDescription(page == 5 ? "Back from settings" : "Settings");
         settings.setFocusable(true);
         settings.setOnClickListener(v -> go(page == 5 ? lastPage : 5));
@@ -356,25 +461,33 @@ public final class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         status = text(message, 12, accent, false);
         status.setMaxLines(2);
-        status.setPadding(dp(18), dp(3), dp(18), dp(5));
+        status.setPadding(dp(18), dp(8), dp(18), dp(8));
+        status.setBackground(sheet(accentSoft, 13, 3, 0));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
         push(root, status);
 
-        rule(root);
         bar = row();
-        bar.setBackgroundColor(bg);
-        bar.setPadding(dp(6), dp(6), dp(6), dp(4));
+        bar.setBackground(fill(panel, 32, line));
+        bar.setPadding(dp(5), dp(5), dp(5), dp(5));
         for (int i = 0; i < TABS.length; i++) {
             int dest = i;
             boolean active = page == i;
             LinearLayout cell = column();
             cell.setGravity(Gravity.CENTER);
             cell.setPadding(0, dp(6), 0, dp(6));
-            cell.setBackground(touch(active ? accentSoft : bg, CORNER, active ? line : 0));
+            cell.setBackground(touch(Color.TRANSPARENT, 24, 0));
+            pressMotion(cell, .94f);
             cell.setMinimumHeight(dp(51));
-            Icon icon = new Icon(ICONS[i], active ? Appearance.legible(accent, accentSoft) : muted);
-            cell.addView(icon, new LinearLayout.LayoutParams(dp(23), dp(23)));
+            Icon icon = new Icon(ICONS[i], active ? accentInk : muted);
+            if (active) icon.setBackground(fill(appearance.theme.accent, 17, 0));
+            cell.addView(icon, new LinearLayout.LayoutParams(dp(47), dp(30)));
+            if (active && animateNext && motion()) {
+                icon.setScaleX(.7f);
+                icon.setScaleY(.7f);
+                icon.animate().scaleX(1f).scaleY(1f).setDuration(230)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();
+            }
             gap(cell, 4);
             push(cell, centered(TABS[i], active ? Appearance.legible(accent, accentSoft) : muted, active));
             cell.setSelected(active);
@@ -386,7 +499,9 @@ public final class MainActivity extends Activity {
             slot.setMarginEnd(dp(2));
             bar.addView(cell, slot);
         }
-        push(root, bar);
+        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, -2);
+        navParams.setMargins(dp(10), dp(7), dp(10), dp(7));
+        root.addView(bar, navParams);
         switch (page) {
             case 1: showApps(); break;
             case 2: showCleaner(); break;
@@ -397,6 +512,19 @@ public final class MainActivity extends Activity {
         }
         ScrollView current = scroll;
         if (y != 0) current.post(() -> current.scrollTo(0, y));
+        if (animateNext && motion()) {
+            int stagger = 0;
+            // Only initial visible content is animated; no per-row animation in long tool lists.
+            for (int i = 0; i < body.getChildCount() && stagger < 5; i++) {
+                View child = body.getChildAt(i);
+                if (!(child instanceof LinearLayout) && !(child instanceof TextView)) continue;
+                child.setAlpha(0f);
+                child.setTranslationY(dp(10));
+                child.animate().alpha(1f).translationY(0f).setDuration(245).setStartDelay(stagger++ * 35L)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f)).start();
+            }
+        }
+        animateNext = false;
         root.requestApplyInsets();
     }
     private void rule(LinearLayout parent) {
@@ -415,6 +543,7 @@ public final class MainActivity extends Activity {
         if (busy || dest == page) return;
         if (dest == 5) lastPage = page;
         page = dest;
+        animateNext = true;
         message = "";
         render(true);
         if (page == 1 && apps == null) refreshApps();
@@ -424,6 +553,8 @@ public final class MainActivity extends Activity {
     private void openTool(int choice) {
         if (busy) return;
         toolTab = choice;
+        showToolPicker = false;
+        animateNext = true;
         if (page != 3) { go(3); return; }
         message = "";
         render(true);
@@ -511,7 +642,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showOverview() {
-        heading("Overview", AndroidTools.device() + "  ·  Android " + Build.VERSION.RELEASE);
+        heading("Overview", AndroidTools.device() + "  \u00b7  Android " + Build.VERSION.RELEASE);
         StatFs disk = new StatFs(Environment.getDataDirectory().getAbsolutePath());
         long total = disk.getTotalBytes(), free = disk.getAvailableBytes();
         ActivityManager.MemoryInfo ram = new ActivityManager.MemoryInfo();
@@ -521,10 +652,37 @@ public final class MainActivity extends Activity {
         PowerManager power = getSystemService(PowerManager.class);
         int thermal = Build.VERSION.SDK_INT >= 29 ? power.getCurrentThermalStatus() : -1;
         String[] levels = {"Normal", "Light", "Moderate", "Severe", "Critical", "Emergency", "Shutdown"};
+        LinearLayout hero = card(body);
+        hero.setBackground(new CircuitPanel());
+        hero.setPadding(dp(18), dp(18), dp(12), dp(18));
+        LinearLayout heroRow = row();
+        LinearLayout heroCopy = column();
+        push(heroCopy, overline("DEVICE STATUS"));
+        gap(heroCopy, 10);
+        TextView heroTitle = text("Power", 31, text, true);
+        heroTitle.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        heroTitle.setLetterSpacing(-.055f);
+        push(heroCopy, heroTitle);
+        String thermalLabel = thermal >= 0 && thermal < levels.length ? levels[thermal] : "Unavailable";
+        gap(heroCopy, 7);
+        push(heroCopy, text("Thermals: " + thermalLabel, 13, muted, false));
+        TextView batterySettings = button("Power controls", false, () -> openTool(2));
+        batterySettings.setTextSize(12);
+        gap(heroCopy, 11);
+        push(heroCopy, batterySettings);
+        weight(heroRow, heroCopy);
+        space(heroRow);
+        int orbitSize = getResources().getConfiguration().screenWidthDp < 350 ? 119 : 148;
+        ChargingArtwork artwork = new ChargingArtwork(this, accent, text, muted, motion());
+        heroRow.addView(artwork, new LinearLayout.LayoutParams(dp(orbitSize), dp(orbitSize)));
+        push(hero, heroRow);
+        gap(hero, 11);
+        buttons(hero, "Root kernel", () -> openTool(ROOT), "Graphics", () -> openTool(1));
+
         LinearLayout health = card(body);
-        metric(health, "Battery", percent < 0 || percent > 100 ? "Unavailable" : percent + "%",
-                battery.isCharging() ? "Charging" : power.isPowerSaveMode() ? "Battery Saver on" : "", percent / 100d);
-        gap(health, 12);
+        health.setBackground(sheet(panel, 8, 24, 0));
+        cardText(health, "Resource monitor", "Current system readings");
+        gap(health, 14);
         metric(health, "Memory", AndroidTools.bytes(ram.availMem) + " free",
                 AndroidTools.bytes(ram.totalMem) + " total",
                 ram.totalMem == 0 ? 0 : (double) (ram.totalMem - ram.availMem) / ram.totalMem);
@@ -533,26 +691,65 @@ public final class MainActivity extends Activity {
                 total == 0 ? 0 : (double) (total - free) / total);
         if (thermal >= 0 && thermal < levels.length) {
             gap(health, 11);
-            push(health, text("Thermal status · " + levels[thermal], 12, muted, false));
+            push(health, text("Thermal status \u00b7 " + levels[thermal], 12, muted, false));
         }
 
         accessCard(card(body), true);
-        LinearLayout quick = card(body);
-        cardText(quick, "Quick actions", null);
-        gap(quick, 10);
-        buttons(quick, "Graphics & games", () -> openTool(1), "Display", () -> openTool(4));
+        LinearLayout quick = column();
+        push(body, quick);
+        cardText(quick, "Quick actions", "Jump straight to the tools you use.");
+        gap(quick, 13);
+        quickPair(quick, "Graphics", "Frame & game", "game", () -> openTool(1),
+                "Display", "Resolution & refresh", "display", () -> openTool(4));
         gap(quick, 8);
-        buttons(quick, "Android settings", () -> openTool(ANDROID), "Developer options", () -> openTool(DEVELOPER));
+        quickPair(quick, "Android", "System options", "apps", () -> openTool(ANDROID),
+                "Developer", "Advanced tools", "code", () -> openTool(DEVELOPER));
         gap(quick, 8);
-        buttons(quick, "Battery", () -> openTool(2), "Review files", () -> go(2));
+        quickPair(quick, "Battery", "Power controls", "battery", () -> openTool(2),
+                "Files", "Review storage", "storage", () -> go(2));
+    }
+
+    private void quickPair(LinearLayout parent, String lTitle, String lSub, String lIcon, Runnable left,
+                           String rTitle, String rSub, String rIcon, Runnable right) {
+        LinearLayout pair = row();
+        weight(pair, quickTile(lTitle, lSub, lIcon, left));
+        space(pair);
+        weight(pair, quickTile(rTitle, rSub, rIcon, right));
+        push(parent, pair);
+    }
+    private View quickTile(String title, String subtitle, String icon, Runnable action) {
+        LinearLayout tile = column();
+        tile.setPadding(dp(13), dp(12), dp(12), dp(12));
+        tile.setMinimumHeight(dp(104));
+        tile.setBackground(touch(panel, 15, 0));
+        LinearLayout top = row();
+        Icon emblem = new Icon(icon, accent);
+        emblem.setBackground(fill(accentSoft, 10, 0));
+        top.addView(emblem, new LinearLayout.LayoutParams(dp(35), dp(35)));
+        weight(top, new View(this));
+        top.addView(new Icon("right", muted), new LinearLayout.LayoutParams(dp(19), dp(19)));
+        push(tile, top);
+        gap(tile, 10);
+        push(tile, text(title, 14, text, true));
+        gap(tile, 3);
+        push(tile, text(subtitle, 11, muted, false));
+        tile.setContentDescription(title + ". " + subtitle);
+        tile.setFocusable(true);
+        tile.setOnClickListener(v -> { if (!busy) action.run(); });
+        pressMotion(tile, .97f);
+        return tile;
     }
 
     private void metric(LinearLayout card, String name, String value, String info, double ratio) {
         LinearLayout label = row();
         weight(label, text(name, 14, text, true));
         label.addView(text(value, 13, text, true));
+        Icon metricIcon = new Icon(sectionIcon(name), accent);
+        label.addView(metricIcon, 0, new LinearLayout.LayoutParams(dp(23), dp(23)));
+        View metricGap = new View(this);
+        label.addView(metricGap, 1, new LinearLayout.LayoutParams(dp(7), 1));
         push(card, label);
-        gap(card, 6);
+        gap(card, 7);
         progress(card, ratio);
         if (!info.isEmpty()) {
             gap(card, 4);
@@ -560,14 +757,52 @@ public final class MainActivity extends Activity {
         }
     }
     private void progress(LinearLayout parent, double ratio) {
-        LinearLayout track = row();
-        track.setBackground(fill(raised, CORNER, 0));
         double val = Math.max(0, Math.min(1, ratio));
-        View used = new View(this);
-        used.setBackground(fill(accent, CORNER, 0));
-        track.addView(used, new LinearLayout.LayoutParams(0, dp(6), (float) val));
-        track.addView(new View(this), new LinearLayout.LayoutParams(0, dp(6), (float) (1 - val)));
-        push(parent, track);
+        ResourceTrack track = new ResourceTrack((float) val);
+        parent.addView(track, new LinearLayout.LayoutParams(-1, dp(9)));
+        if (animateNext && motion()) {
+            android.animation.ValueAnimator reveal = android.animation.ValueAnimator.ofFloat(0f, (float)val);
+            track.value = 0;
+            reveal.setDuration(520);
+            reveal.setStartDelay(90);
+            reveal.setInterpolator(new android.view.animation.DecelerateInterpolator(2));
+            reveal.addUpdateListener(a -> {
+                track.value = (Float)a.getAnimatedValue();
+                track.invalidate();
+            });
+            track.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                public void onViewAttachedToWindow(View v) {}
+                public void onViewDetachedFromWindow(View v) { reveal.cancel(); }
+            });
+            reveal.start();
+        }
+    }
+
+    private final class ResourceTrack extends View {
+        float value;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ResourceTrack(float value) {
+            super(MainActivity.this);
+            this.value = value;
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            // Discrete technical meter; number and bar use the same actual resource reading.
+            int segments = 32;
+            float gap = dp(2), w = (getWidth() - gap * (segments - 1)) / segments;
+            if (w <= 0) { segments = 10; w = (getWidth() - gap * (segments - 1)) / segments; }
+            for (int i = 0; i < segments; i++) {
+                float x = i * (w + gap);
+                p.setColor(raised);
+                canvas.drawRoundRect(x, 0, x + w, getHeight(), dp(1), dp(1), p);
+                float part = Math.max(0f, Math.min(1f, value * segments - i));
+                if (part > 0) {
+                    p.setColor(accent);
+                    canvas.drawRoundRect(x, 0, x + w * part, getHeight(), dp(1), dp(1), p);
+                }
+            }
+        }
     }
 
     private void refreshApps() { refreshApps(true); }
@@ -575,12 +810,13 @@ public final class MainActivity extends Activity {
     void refreshApps(boolean announceCount) {
         String prior = message;
         boolean showUnused = filter == UNUSED;
-        task("Reading installed apps…", () -> {
+        task("Reading installed apps\u2026", () -> {
             List<OptimizerState.App> list = state.apps();
             Set<String> unused = null;
             if (showUnused) try { unused = state.unusedApps(); } catch (SecurityException ignored) { }
             return new AppInventory(list, unused);
         }, inventory -> {
+            if (announceCount && appIcons != null) appIcons.clear();
             apps = inventory.apps;
             unusedApps = inventory.unused;
             appSelected.clear();
@@ -646,10 +882,10 @@ public final class MainActivity extends Activity {
     private void drawApps() {
         if (appRows == null) return;
         appRows.removeAllViews();
-        if (apps == null) { push(appRows, text("Loading installed apps…", 14, muted, false)); return; }
+        if (apps == null) { push(appRows, text("Loading installed apps\u2026", 14, muted, false)); return; }
         if (filter == UNUSED) {
-            String caption = !state.hasUsage() ? "Grant usage access to review apps you haven’t opened recently."
-                    : unusedApps == null ? "Android hasn’t supplied usage history yet."
+            String caption = !state.hasUsage() ? "Grant usage access to review apps you haven\u2019t opened recently."
+                    : unusedApps == null ? "Android hasn\u2019t supplied usage history yet."
                     : "These apps were installed at least 30 days ago and have no recorded opens in that period. They may still work in the background.";
             push(appRows, text(caption, 13, muted, false));
             gap(appRows, 9);
@@ -664,7 +900,7 @@ public final class MainActivity extends Activity {
             if (key.isEmpty() || (app.name + " " + app.pkg()).toLowerCase(Locale.ROOT).contains(key)) found.add(app);
         }
         int size = found.size(), end = Math.min(size, appOffset + 25);
-        TextView count = text(size + " matching apps" + (appSelected.isEmpty() ? "" : "  ·  " + appSelected.size() + " selected"),
+        TextView count = text(size + " matching apps" + (appSelected.isEmpty() ? "" : "  \u00b7  " + appSelected.size() + " selected"),
                 12, muted, true);
         push(appRows, count);
         gap(appRows, 9);
@@ -684,8 +920,7 @@ public final class MainActivity extends Activity {
         border.setPadding(dp(11), dp(10), dp(9), dp(10));
         LinearLayout r = row();
         ImageView icon = new ImageView(this);
-        try { icon.setImageDrawable(app.info.loadIcon(getPackageManager())); }
-        catch (RuntimeException e) { icon.setImageResource(R.drawable.ic_vyperia); }
+        bindAppIcon(icon, app.pkg(), 37);
         r.addView(icon, new LinearLayout.LayoutParams(dp(37), dp(37)));
         space(r);
         LinearLayout data = column();
@@ -702,7 +937,7 @@ public final class MainActivity extends Activity {
             CheckBox check = check(appSelected.contains(app), "Select " + app.name);
             check.setOnCheckedChangeListener((v, on) -> {
                 if (on) appSelected.add(app); else appSelected.remove(app);
-                count.setText(size + " matching apps" + (appSelected.isEmpty() ? "" : "  ·  " + appSelected.size() + " selected"));
+                count.setText(size + " matching apps" + (appSelected.isEmpty() ? "" : "  \u00b7  " + appSelected.size() + " selected"));
             });
             r.addView(check);
         }
@@ -710,6 +945,35 @@ public final class MainActivity extends Activity {
         border.setBackground(touch(panel, CORNER, line));
         border.setOnClickListener(v -> { if (!busy) appDetails(app); });
         border.setFocusable(true);
+    }
+    void bindAppIcon(ImageView icon, String pkg, int size) {
+        if (appIcons != null) appIcons.bind(icon, pkg, dp(size));
+        else icon.setImageDrawable(getPackageManager().getDefaultActivityIcon());
+    }
+    void appIdentity(LinearLayout parent, String pkg, String name, String detail) {
+        LinearLayout identity = row();
+        ImageView image = new ImageView(this);
+        bindAppIcon(image, pkg, 42);
+        identity.addView(image, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        space(identity);
+        LinearLayout words = column();
+        if (name != null && !name.isEmpty()) {
+            push(words, text(name, 15, text, true));
+            gap(words, 3);
+        }
+        if (detail != null && !detail.isEmpty()) push(words, text(detail, 12, muted, false));
+        weight(identity, words);
+        push(parent, identity);
+    }
+    View appChoice(OptimizerState.App app, Runnable action) {
+        LinearLayout item = column();
+        item.setPadding(dp(13), dp(10), dp(13), dp(10));
+        appIdentity(item, app.pkg(), app.name, app.pkg());
+        item.setBackground(touch(raised, 12, line));
+        item.setFocusable(true);
+        item.setContentDescription(app.name + ", " + app.pkg());
+        item.setOnClickListener(v -> { if (!busy) action.run(); });
+        return item;
     }
     private CheckBox check(boolean checked, String description) {
         CheckBox box = new CheckBox(this);
@@ -724,7 +988,7 @@ public final class MainActivity extends Activity {
         Info(String enabled, StorageStats stats) { this.enabled = enabled; this.stats = stats; }
     }
     private void appDetails(OptimizerState.App app) {
-        task("Reading " + app.name + "…", () -> {
+        task("Reading " + app.name + "\u2026", () -> {
             String enabled = state.read("app:" + app.pkg());
             StorageStats stats = null;
             if (state.hasUsage()) try { stats = state.appStorage(app); } catch (Exception ignored) { }
@@ -752,11 +1016,11 @@ public final class MainActivity extends Activity {
             if (app.allowed && connected()) add(labels, actions, "App tools", () -> tools.appTools(app));
             String summary = app.pkg();
             if (info.stats != null) summary += "\nApp " + AndroidTools.bytes(info.stats.getAppBytes()) +
-                    "  ·  Data " + AndroidTools.bytes(Math.max(0, info.stats.getDataBytes() - info.stats.getCacheBytes())) +
-                    "  ·  Cache " + AndroidTools.bytes(info.stats.getCacheBytes());
+                    "  \u00b7  Data " + AndroidTools.bytes(Math.max(0, info.stats.getDataBytes() - info.stats.getCacheBytes())) +
+                    "  \u00b7  Cache " + AndroidTools.bytes(info.stats.getCacheBytes());
             else if (!state.hasUsage()) summary += "\nUsage access lets Vyperia show app and cache sizes.";
             if (!app.allowed) summary += "\nProtected from freezing by Vyperia.";
-            choose(app.name, summary, labels, actions);
+            chooseApp(app, app.name, summary, labels, actions);
         });
     }
     private void clearCache(OptimizerState.App app, StorageStats stats, boolean useRoot) {
@@ -764,7 +1028,7 @@ public final class MainActivity extends Activity {
         confirm("Clear " + app.name + " cache?", "Android will remove temporary app files. The app may download them again." + detail,
                 "Clear cache", () -> {
             IOptimizerShell current = shell;
-            task("Clearing cache…", () -> {
+            task("Clearing cache\u2026", () -> {
                 if (useRoot) rootTools.clearCache(app);
                 else if (current == null) throw new IllegalStateException("Reconnect Shizuku and try again.");
                 else require(current.clearCache(app.pkg()));
@@ -777,7 +1041,7 @@ public final class MainActivity extends Activity {
                 + ("3".equals(newValue) ? " The app and its background features will stop until it is enabled again." : ""),
                 action, () -> {
             IOptimizerShell current = shell;
-            task(action + " in progress…", () -> {
+            task(action + " in progress\u2026", () -> {
                 state.apply(current, "app:" + app.pkg(), app.name, old, newValue);
                 return state.apps();
             }, list -> { apps = list; appSelected.clear(); render(false); announce(action + " complete"); });
@@ -787,21 +1051,19 @@ public final class MainActivity extends Activity {
         if (!connected()) { announce("Connect Shizuku to manage app states."); return; }
         if (appSelected.isEmpty()) { announce("Select apps using the checkboxes."); return; }
         List<OptimizerState.App> list = new ArrayList<>(appSelected);
-        task("Checking selected app states…", () -> {
+        task("Checking selected app states\u2026", () -> {
             List<String> previous = new ArrayList<>();
             for (OptimizerState.App app : list) previous.add(state.read("app:" + app.pkg()));
             return previous;
         }, previous -> {
-            StringBuilder msg = new StringBuilder("Selected apps will stop running. Their original states are saved in Recovery.\n");
-            for (OptimizerState.App app : list) msg.append("\n• ").append(app.name);
-            confirm("Freeze " + list.size() + " apps?", msg.toString(), "Freeze apps", () -> {
+            AppPicker.confirm(this, "Freeze " + list.size() + " apps?", "Selected apps will stop running. Their original states are saved in Recovery.", "Freeze apps", list, () -> {
                 IOptimizerShell current = shell;
-                task("Freezing selected apps…", () -> {
+                task("Freezing selected apps\u2026", () -> {
                     List<String> failures = new ArrayList<>();
                     for (int i = 0; i < list.size(); i++) {
                         OptimizerState.App app = list.get(i);
                         try { state.apply(current, "app:" + app.pkg(), app.name, previous.get(i), "3"); }
-                        catch (Exception e) { failures.add(app.name + " — " + readable(e)); }
+                        catch (Exception e) { failures.add(app.name + " \u2014 " + readable(e)); }
                     }
                     return failures;
                 }, failures -> {
@@ -844,7 +1106,7 @@ public final class MainActivity extends Activity {
     private void showCleaner() {
         heading("Cleaner", "Preview shared files by folder and choose exactly what to delete.");
         LinearLayout area = card(body);
-        String mode = duplicatesOnly ? " · Exact duplicates" : largeOnly ? " · 10 MB and larger" : "";
+        String mode = duplicatesOnly ? " \u00b7 Exact duplicates" : largeOnly ? " \u00b7 10 MB and larger" : "";
         cardText(area, "Scan location", cleanDir + mode);
         gap(area, 10);
         buttons(area, "Choose folder", () -> singles("Choose a folder", new String[]{"Downloads", "Screenshots", "Movies", "DCIM"},
@@ -889,7 +1151,7 @@ public final class MainActivity extends Activity {
         }
         LinearLayout cache = card(body);
         cardText(cache, "App caches", cacheOnly ? "Pick an app on the Apps tab and choose Clear app cache."
-                : "Android’s storage settings show app usage. Cache-only cleanup in Vyperia needs a supported Android build and Shizuku.");
+                : "Android\u2019s storage settings show app usage. Cache-only cleanup in Vyperia needs a supported Android build and Shizuku.");
         gap(cache, 9);
         buttons(cache, cacheOnly ? "Browse apps" : "Storage settings",
                 cacheOnly ? () -> go(1) : () -> settings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
@@ -950,7 +1212,7 @@ public final class MainActivity extends Activity {
         }
         if (total > 25) {
             gap(results, 7);
-            push(results, text((fileOffset + 1) + "–" + end + " of " + total + " files", 12, muted, false));
+            push(results, text((fileOffset + 1) + "\u2013" + end + " of " + total + " files", 12, muted, false));
             gap(results, 7);
             LinearLayout nav = row();
             if (fileOffset > 0) weight(nav, button("Previous", false, () -> { fileOffset -= 25; drawFiles(results); }));
@@ -964,7 +1226,7 @@ public final class MainActivity extends Activity {
     private String selectionLabel() {
         long bytes = 0;
         for (Cleaner.Entry row : selected) bytes += row.size;
-        return selected.size() + " selected  ·  " + AndroidTools.bytes(bytes);
+        return selected.size() + " selected  \u00b7  " + AndroidTools.bytes(bytes);
     }
     private void resetClean() {
         cleanScan = null;
@@ -977,7 +1239,7 @@ public final class MainActivity extends Activity {
         File scan = folder();
         long minimum = largeOnly ? Cleaner.BIG : 0;
         boolean duplicates = duplicatesOnly;
-        task("Scanning " + cleanDir + "…", () -> duplicates ? Cleaner.duplicates(scan) : Cleaner.inspect(scan, minimum), result -> {
+        task("Scanning " + cleanDir + "\u2026", () -> duplicates ? Cleaner.duplicates(scan) : Cleaner.inspect(scan, minimum), result -> {
             cleanScan = result;
             scannedRoot = scan;
             selected.clear();
@@ -991,32 +1253,45 @@ public final class MainActivity extends Activity {
         List<Cleaner.Entry> picks = new ArrayList<>(selected);
         File reviewed = scannedRoot;
         StringBuilder preview = new StringBuilder(selectionLabel() + "\n\nAndroid will permanently delete these shared files.");
-        for (int i = 0; i < Math.min(picks.size(), 12); i++) preview.append("\n• ").append(picks.get(i).rel);
-        if (picks.size() > 12) preview.append("\n… and ").append(picks.size() - 12).append(" more");
+        for (int i = 0; i < Math.min(picks.size(), 12); i++) preview.append("\n\u2022 ").append(picks.get(i).rel);
+        if (picks.size() > 12) preview.append("\n\u2026 and ").append(picks.size() - 12).append(" more");
         confirm("Delete selected files?", preview.toString(), "Delete", () ->
-                task("Deleting reviewed files…", () -> Cleaner.delete(reviewed, picks), result -> {
+                task("Deleting reviewed files\u2026", () -> Cleaner.delete(reviewed, picks), result -> {
                     resetClean();
                     render(false);
-                    announce(result.count + " deleted  ·  " + AndroidTools.bytes(result.bytes) + " freed  ·  " + result.skipped + " skipped");
+                    announce(result.count + " deleted  \u00b7  " + AndroidTools.bytes(result.bytes) + " freed  \u00b7  " + result.skipped + " skipped");
                 }));
     }
 
     private void showTweaks() {
-        heading("Tweaks", null);
-        for (int[] group : TOOL_ROWS) {
-            LinearLayout tabs = row();
-            for (int choice : group) {
-                if (tabs.getChildCount() > 0) space(tabs);
-                TextView tab = button(TOOLS[choice], toolTab == choice, () -> openTool(choice));
-                tab.setPadding(dp(2), dp(9), dp(2), dp(9));
-                tab.setTextSize(12);
-                tab.setSelected(toolTab == choice);
-                weight(tabs, tab);
+        heading("Tweaks", "Choose a control domain. Available features depend on your device and access.");
+        LinearLayout selector = row();
+        LinearLayout selectedTool = column();
+        push(selectedTool, text(TOOLS[toolTab], 20, text, true));
+        push(selectedTool, text(TOOL_DESCRIPTIONS[toolTab], 12, muted, false));
+        weight(selector, selectedTool);
+        space(selector);
+        selector.addView(button(showToolPicker ? "Hide domains" : "Choose domain", false, () -> {
+            showToolPicker = !showToolPicker;
+            render(false);
+        }));
+        push(body, selector);
+        gap(body, 10);
+        if (showToolPicker) {
+            // Equal-width tiles with wrapping labels; dismiss after selection to keep controls nearby.
+            for (int i = 0; i < TOOLS.length; i += 2) {
+                LinearLayout tabs = row();
+                tabs.setGravity(Gravity.TOP);
+                weight(tabs, toolTile(i));
+                space(tabs);
+                weight(tabs, toolTile(i + 1));
+                push(body, tabs);
+                gap(body, 7);
             }
-            push(body, tabs);
-            gap(body, 7);
         }
-        gap(body, 5);
+        gap(body, 8);
+        push(body, overline(TOOLS[toolTab].toUpperCase(Locale.ROOT) + " / CONTROLS"));
+        gap(body, 10);
         switch (toolTab) {
             case 1: tools.graphics(); break;
             case 2: tools.power(); break;
@@ -1029,6 +1304,29 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private View toolTile(int choice) {
+        boolean current = toolTab == choice;
+        int ink = current ? Appearance.legible(accent, accentSoft) : text;
+        LinearLayout tile = row();
+        tile.setPadding(dp(10), dp(11), dp(10), dp(11));
+        tile.setMinimumHeight(dp(68));
+        tile.setBackground(touch(current ? accentSoft : panel, 12, current ? accent : 0));
+        pressMotion(tile, .965f);
+        Icon icon = new Icon(TOOL_ICONS[choice], current ? ink : muted);
+        tile.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        space(tile);
+        LinearLayout copy = column();
+        push(copy, text(TOOLS[choice], 13, ink, true));
+        gap(copy, 2);
+        push(copy, text(TOOL_DESCRIPTIONS[choice], 10, current ? ink : muted, false));
+        weight(tile, copy);
+        tile.setSelected(current);
+        tile.setContentDescription(TOOLS[choice] + ". " + TOOL_DESCRIPTIONS[choice]);
+        tile.setFocusable(true);
+        tile.setOnClickListener(v -> openTool(choice));
+        return tile;
+    }
+
     private void showGeneral() {
         if (!connected()) {
             LinearLayout card = card(body);
@@ -1036,6 +1334,7 @@ public final class MainActivity extends Activity {
             linkShizuku(card);
         }
         systemTools.profiles();
+        PerformanceLab.show(this);
         LinearLayout motion = card(body);
         cardText(motion, "Animation speed", "Shorter animations can make navigation feel quicker.");
         String[] animationStates = new String[3];
@@ -1044,7 +1343,7 @@ public final class MainActivity extends Activity {
             int index = i;
             String key = AndroidTools.ANIMATIONS[i], label = AndroidTools.ANIMATION_NAMES[i];
             gap(motion, 9);
-            push(motion, button(label + "  ·  " + scale(animationStates[i]), false, () ->
+            push(motion, button(label + "  \u00b7  " + scale(animationStates[i]), false, () ->
                     offerScales(label, animationStates[index], value -> oneOption(key, label, animationStates[index], value))));
         }
         gap(motion, 9);
@@ -1081,7 +1380,7 @@ public final class MainActivity extends Activity {
                 () -> oneOption("battery_saver", "Battery saver", saver, saver.equals("1") ? "0" : "1"),
                 "Android settings", () -> settings(Settings.ACTION_BATTERY_SAVER_SETTINGS));
     }
-    private static String scale(String value) { return "null".equals(value) ? "Android default" : value + "×"; }
+    private static String scale(String value) { return "null".equals(value) ? "Android default" : value + "\u00d7"; }
     private static String timeoutLabel(String value) {
         try {
             long seconds = Long.parseLong(value) / 1000;
@@ -1090,7 +1389,7 @@ public final class MainActivity extends Activity {
     }
     private void offerScales(String label, String current, java.util.function.Consumer<String> change) {
         if (!needShell()) return;
-        singles(label, new String[]{"Off", "0.25×", "0.5×", "1×", "1.5×", "2×", "Custom multiplier"}, pick -> {
+        singles(label, new String[]{"Off", "0.25\u00d7", "0.5\u00d7", "1\u00d7", "1.5\u00d7", "2\u00d7", "Custom multiplier"}, pick -> {
             if (!pick.equals("Custom multiplier")) {
                 change.accept(pick.equals("Off") ? "0" : pick.substring(0, pick.length() - 1));
                 return;
@@ -1108,22 +1407,22 @@ public final class MainActivity extends Activity {
         String result = key.equals("battery_saver") ? (value.equals("1") ? "On" : "Off")
                 : key.equals("screen_off_timeout") ? timeoutLabel(value)
                 : Arrays.asList(AndroidTools.ANIMATIONS).contains(key) ? scale(value) : DeviceOptions.description(key, value);
-        confirm("Change " + label.toLowerCase(Locale.ROOT) + "?", label + " · " + result + "\nThe original value is saved in Recovery.",
+        confirm("Change " + label.toLowerCase(Locale.ROOT) + "?", label + " \u00b7 " + result + "\nThe original value is saved in Recovery.",
                 "Apply", () -> {
             IOptimizerShell current = shell;
-            task("Applying " + label + "…", () -> state.apply(current, key, label, expected, value),
-                    done -> { render(false); announce(done.isEmpty() ? "Already set" : "Saved · " + label); });
+            task("Applying " + label + "\u2026", () -> state.apply(current, key, label, expected, value),
+                    done -> { render(false); announce(done.isEmpty() ? "Already set" : "Saved \u00b7 " + label); });
         });
     }
     private void animationPreset(String[] expected, String value) {
         confirm("Set all animation speeds?", "Apply " + scale(value) + " to window, transition, and animator scales.\n"
                 + "The original values are saved in Recovery.", "Apply", () -> {
             IOptimizerShell current = shell;
-            task("Applying animation speeds…", () -> {
+            task("Applying animation speeds\u2026", () -> {
                 List<String> failures = new ArrayList<>();
                 for (int i = 0; i < 3; i++) {
                     try { state.apply(current, AndroidTools.ANIMATIONS[i], AndroidTools.ANIMATION_NAMES[i], expected[i], value); }
-                    catch (Exception e) { failures.add(AndroidTools.ANIMATION_NAMES[i] + " — " + readable(e)); }
+                    catch (Exception e) { failures.add(AndroidTools.ANIMATION_NAMES[i] + " \u2014 " + readable(e)); }
                 }
                 return failures;
             }, failures -> {
@@ -1161,7 +1460,7 @@ public final class MainActivity extends Activity {
         List<OptimizerState.Backup> rows;
         try { rows = state.backups(); }
         catch (RuntimeException e) { cardText(card(body), "Recovery is unavailable", readable(e)); return; }
-        if (rows.isEmpty()) { cardText(card(body), "No backups yet", "Backups will appear here after you apply a tweak or change an app’s state."); return; }
+        if (rows.isEmpty()) { cardText(card(body), "No backups yet", "Backups will appear here after you apply a tweak or change an app\u2019s state."); return; }
         if (!connected() && rows.stream().anyMatch(row -> !DeviceOptions.canWriteLocally(row.key))) {
             LinearLayout access = card(body);
             cardText(access, "Shizuku", "Some backups need Shizuku to restore.");
@@ -1169,21 +1468,25 @@ public final class MainActivity extends Activity {
         }
         for (OptimizerState.Backup backup : rows) {
             LinearLayout box = card(body);
-            cardText(box, backup.label, "Original: " + describe(backup.key, backup.original)
-                    + "  ·  Last change: " + describe(backup.key, backup.pending == null ? backup.last : backup.pending));
+            String detail = "Original: " + describe(backup.key, backup.original)
+                    + "  \u00b7  Last change: " + describe(backup.key, backup.pending == null ? backup.last : backup.pending);
+            int separator = backup.key.indexOf(':');
+            String pkg = separator < 0 ? "" : backup.key.substring(separator + 1);
+            if (PackageRules.valid(pkg)) appIdentity(box, pkg, backup.label, detail);
+            else cardText(box, backup.label, detail);
             gap(box, 9);
             buttons(box, "Restore", () -> {
                 if (!needAccess(backup.key)) return;
                 confirm("Restore " + backup.label + "?", "Restore the original value: " + describe(backup.key, backup.original),
                         "Restore", () -> {
                     IOptimizerShell current = shell;
-                    task("Restoring…", () -> { state.restore(current, backup); return backup.label; }, label -> {
-                        apps = null; appSelected.clear(); render(false); announce("Restored · " + label);
+                    task("Restoring\u2026", () -> { state.restore(current, backup); return backup.label; }, label -> {
+                        apps = null; appSelected.clear(); render(false); announce("Restored \u00b7 " + label);
                     });
                 });
             }, "Forget backup", () -> confirm("Forget this backup?", "This keeps the current Android setting and removes the saved original value.",
-                    "Forget", () -> task("Removing backup…", () -> { state.forget(backup.key); return backup.label; },
-                            label -> { render(false); announce("Removed backup · " + label); })));
+                    "Forget", () -> task("Removing backup\u2026", () -> { state.forget(backup.key); return backup.label; },
+                            label -> { render(false); announce("Removed backup \u00b7 " + label); })));
         }
     }
     static String describe(String key, String value) {
@@ -1218,7 +1521,7 @@ public final class MainActivity extends Activity {
         LinearLayout updates = card(body);
         cardText(updates, "Updates", "Installed v" + version());
         gap(updates, 9);
-        buttons(updates, "Check for update", () -> task("Checking GitHub…", AndroidTools::releaseTag, latest -> {
+        buttons(updates, "Check for update", () -> task("Checking GitHub\u2026", AndroidTools::releaseTag, latest -> {
             if (latest == null) announce("GitHub has no published Android APK.");
             else if (AndroidTools.newer(latest.version, version())) confirm("Update v" + latest.version + " available",
                     "Open GitHub to download the latest APK.", "Download APK", () -> url(latest.download));
@@ -1227,7 +1530,7 @@ public final class MainActivity extends Activity {
         gap(updates, 8);
         push(updates, button("Source code on GitHub", false, () -> url(AndroidTools.PROJECT)));
         gap(updates, 8);
-        push(updates, button("Open source notices", false, () -> task("Reading notices…", () -> {
+        push(updates, button("Open source notices", false, () -> task("Reading notices\u2026", () -> {
             try (java.io.InputStream input = getAssets().open("Shizuku-LICENSE.txt");
                  java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
                 byte[] bytes = new byte[2048];
@@ -1240,21 +1543,30 @@ public final class MainActivity extends Activity {
 
     private void showAppearance() {
         LinearLayout card = card(body);
-        cardText(card, "Appearance", "Theme · " + appearance.theme.name);
+        cardText(card, "Appearance", "Theme \u00b7 " + appearance.theme.name);
         gap(card, 11);
-        for (int i = 0; i < Appearance.PRESETS.length; i += 2) {
+        boolean animated = prefs.getBoolean("interface_motion", true);
+        control(card, "Interface transitions", "Smooth page movement; follows the system animation setting.",
+                animated ? "On" : "Off", () -> {
+                    prefs.edit().putBoolean("interface_motion", !animated).apply();
+                    animateNext = !animated;
+                    render(false);
+                });
+        gap(card, 11);
+        for (int i = 0; i <= Appearance.PRESETS.length; i += 2) {
             LinearLayout pair = row();
             for (int j = i; j < i + 2; j++) {
                 if (j != i) space(pair);
                 if (j < Appearance.PRESETS.length) {
                     Appearance.Theme theme = Appearance.PRESETS[j];
                     weight(pair, themeChip(theme, () -> selectTheme(theme)));
-                } else weight(pair, themeChip(new Appearance.Theme(Appearance.CUSTOM,
+                } else if (j == Appearance.PRESETS.length) weight(pair, themeChip(new Appearance.Theme(Appearance.CUSTOM,
                         prefs.getInt("theme_bg", bg), prefs.getInt("theme_accent", appearance.theme.accent)),
                         this::customColors));
+                else weight(pair, new View(this));
             }
             push(card, pair);
-            if (i + 2 < Appearance.PRESETS.length) gap(card, 8);
+            if (i + 2 <= Appearance.PRESETS.length) gap(card, 8);
         }
     }
 
@@ -1322,6 +1634,7 @@ public final class MainActivity extends Activity {
         preview.run();
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Custom colors").setView(fields)
                 .setNegativeButton("Cancel", null).setPositiveButton("Apply", null).show();
+        styleDialog(dialog);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             int background, accentColor;
             try { background = Appearance.parse(base.getText().toString()); }
@@ -1351,20 +1664,48 @@ public final class MainActivity extends Activity {
     private static String readable(Exception e) {
         String msg = e.getMessage();
         if (msg == null || msg.trim().isEmpty()) return "Android could not complete the operation.";
-        return msg.length() > 700 ? msg.substring(0, 700) + "…" : msg;
+        return msg.length() > 700 ? msg.substring(0, 700) + "\u2026" : msg;
     }
     private void error(Exception e) { tell("Could not complete the action", readable(e)); }
+    AlertDialog.Builder dialogBuilder() {
+        return new AlertDialog.Builder(this) {
+            @Override public AlertDialog show() { return styleDialog(super.show()); }
+        };
+    }
+    AlertDialog styleDialog(AlertDialog dialog) {
+        if (dialog.getWindow() != null) {
+            android.graphics.drawable.InsetDrawable inset = new android.graphics.drawable.InsetDrawable(
+                    sheet(panel, 23, 15, line), dp(14));
+            dialog.getWindow().setBackgroundDrawable(inset);
+            int maxWidth = dp(530);
+            int available = getResources().getDisplayMetrics().widthPixels - dp(18);
+            dialog.getWindow().setLayout(Math.min(maxWidth, available), -2);
+        }
+        for (int id : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
+            android.widget.Button b = dialog.getButton(id);
+            if (b == null) continue;
+            b.setAllCaps(false);
+            b.setTextColor(id == AlertDialog.BUTTON_POSITIVE ? accent : muted);
+        }
+        if (motion() && dialog.getWindow() != null) {
+            View content = dialog.getWindow().getDecorView();
+            content.setAlpha(.75f);
+            content.setTranslationY(dp(8));
+            content.animate().alpha(1f).translationY(0f).setDuration(200).start();
+        }
+        return dialog;
+    }
     void tell(String title, String message) {
-        if (!destroyed) new AlertDialog.Builder(this).setTitle(title).setMessage(message)
-                .setPositiveButton("Close", null).show();
+        if (!destroyed) styleDialog(new AlertDialog.Builder(this).setTitle(title).setMessage(message)
+                .setPositiveButton("Close", null).show());
     }
     void confirm(String title, String msg, String yes, Runnable run) {
-        if (!destroyed) new AlertDialog.Builder(this).setTitle(title).setMessage(msg)
-                .setNegativeButton("Cancel", null).setPositiveButton(yes, (dialog, id) -> run.run()).show();
+        if (!destroyed) styleDialog(new AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+                .setNegativeButton("Cancel", null).setPositiveButton(yes, (dialog, id) -> run.run()).show());
     }
     void singles(String title, String[] items, java.util.function.Consumer<String> act) {
-        new AlertDialog.Builder(this).setTitle(title).setItems(items, (dialog, row) -> act.accept(items[row]))
-                .setNegativeButton("Cancel", null).show();
+        styleDialog(new AlertDialog.Builder(this).setTitle(title).setItems(items, (dialog, row) -> act.accept(items[row]))
+                .setNegativeButton("Cancel", null).show());
     }
     void enterNumber(String title, String label, String value, boolean whole,
                      java.util.function.Function<String, String> parse, java.util.function.Consumer<String> change) {
@@ -1378,6 +1719,7 @@ public final class MainActivity extends Activity {
         push(form, field);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(form)
                 .setNegativeButton("Cancel", null).setPositiveButton("Review", null).show();
+        styleDialog(dialog);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String result;
             try { result = parse.apply(field.getText().toString()); }
@@ -1390,9 +1732,13 @@ public final class MainActivity extends Activity {
         labels.add(title); runs.add(run);
     }
     void choose(String title, String info, List<String> labels, List<Runnable> runs) {
+        chooseApp(null, title, info, labels, runs);
+    }
+    void chooseApp(OptimizerState.App app, String title, String info, List<String> labels, List<Runnable> runs) {
         LinearLayout card = column();
         card.setPadding(dp(22), dp(12), dp(22), dp(7));
-        push(card, text(info, 13, muted, false));
+        if (app == null) push(card, text(info, 13, muted, false));
+        else appIdentity(card, app.pkg(), null, info);
         gap(card, 10);
         ScrollView scroller = new ScrollView(this);
         scroller.addView(card);
@@ -1403,6 +1749,7 @@ public final class MainActivity extends Activity {
             gap(card, 6);
         }
         dialog.show();
+        styleDialog(dialog);
     }
     <T> void task(String label, Callable<T> call, java.util.function.Consumer<T> done) {
         if (busy || destroyed) return;
@@ -1428,6 +1775,51 @@ public final class MainActivity extends Activity {
         });
     }
 
+    /** Hand-drawn circuit layout for the featured power panel. Pure static decoration. */
+    private final class CircuitPanel extends Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path shape = new android.graphics.Path();
+        private final android.graphics.Path trace = new android.graphics.Path();
+        @Override public void draw(Canvas c) {
+            android.graphics.Rect r = getBounds();
+            float l=r.left, t=r.top, w=r.width(), h=r.height();
+            if (w <= 0 || h <= 0) return;
+            shape.reset();
+            RectF box = new RectF(l,t,l+w,t+h);
+            shape.addRoundRect(box, new float[]{dp(28),dp(28),dp(7),dp(7),dp(28),dp(28),dp(7),dp(7)},
+                    android.graphics.Path.Direction.CW);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new android.graphics.LinearGradient(l,t,l+w,t+h,
+                    new int[]{Appearance.mix(panel, accent, light ? .07f : .12f),panel,bg}, null,
+                    android.graphics.Shader.TileMode.CLAMP));
+            c.drawPath(shape,p);
+            p.setShader(null);
+            c.save(); c.clipPath(shape);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(1));
+            p.setColor(Appearance.mix(panel, accent, light ? .14f : .20f));
+            // Traces enter only from the perimeter so they do not obscure copy or controls.
+            for (int i=0; i<4; i++) {
+                float inset=dp(9+i*8), start=l+w-dp(72+i*12);
+                trace.reset(); trace.moveTo(start,t+dp(4)); trace.lineTo(start+dp(15), t+inset);
+                trace.lineTo(l+w-inset,t+inset); trace.lineTo(l+w-inset,t+dp(42+i*7));
+                c.drawPath(trace,p);
+                c.drawCircle(start,t+dp(4),dp(2),p);
+            }
+            for (int i=0; i<3; i++) {
+                float y=t+h-dp(7+i*9);
+                trace.reset(); trace.moveTo(l+dp(2),y); trace.lineTo(l+dp(26+i*7),y);
+                trace.lineTo(l+dp(42+i*7),y-dp(12));
+                c.drawPath(trace,p);
+            }
+            c.restore();
+            p.setColor(line); p.setStrokeWidth(dp(1)); c.drawPath(shape,p);
+        }
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
     private final class Icon extends View {
         private final String name;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1443,7 +1835,7 @@ public final class MainActivity extends Activity {
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float s = Math.min(getWidth(), getHeight()) /
-                    (name.equals("settings") || name.equals("back") ? 48f : 26f);
+                    (name.equals("settings") || name.equals("back") ? 41f : getWidth() > getHeight() ? 32f : 31f);
             canvas.save();
             canvas.translate(getWidth() / 2f - s * 12, getHeight() / 2f - s * 12);
             canvas.scale(s, s);
@@ -1456,25 +1848,80 @@ public final class MainActivity extends Activity {
                     draw(canvas, 9,5, 16,12, 9,19);
                     break;
                 case "home":
-                    draw(canvas, 3,11, 12,4, 21,11, 19,11, 19,20, 5,20, 5,11);
-                    draw(canvas, 10,20, 10,14, 14,14, 14,20);
+                    canvas.drawArc(new RectF(3,3,21,21), 145,250,false,paint);
+                    draw(canvas, 6,16, 8,11, 11,16, 14,7, 18,16);
+                    canvas.drawCircle(12,21,1,paint);
                     break;
                 case "apps":
-                    for (int x : new int[]{4, 13}) for (int y : new int[]{4, 13})
-                        canvas.drawRoundRect(new RectF(x,y,x+7,y+7), 1.5f, 1.5f, paint);
+                    canvas.drawRoundRect(new RectF(3,3,10,10),2,2,paint);
+                    canvas.drawRoundRect(new RectF(3,14,10,21),2,2,paint);
+                    canvas.drawRoundRect(new RectF(14,14,21,21),2,2,paint);
+                    draw(canvas,17.5f,3,21,6.5f,17.5f,10,14,6.5f,17.5f,3);
                     break;
                 case "clean":
-                    draw(canvas, 15,3, 18,6, 12,12, 9,9, 15,3);
-                    draw(canvas, 9,9, 4,11, 3,18, 10,21, 12,12);
-                    draw(canvas, 6,14, 5,17);
+                    draw(canvas, 4,15,12,7,15,10,7,18,4,15);
+                    draw(canvas, 13,6,15,4,20,9,18,11);
+                    draw(canvas, 3,7,3,11); draw(canvas,1,9,5,9);
+                    draw(canvas,17,15,17,21); draw(canvas,14,18,20,18);
                     break;
                 case "tune":
-                    for (int y : new int[]{5,12,19}) {
-                        int x = y == 12 ? 8 : 15;
-                        draw(canvas, 3,y, x-2,y);
-                        draw(canvas, x+2,y, 21,y);
-                        draw(canvas, x,y-3, x,y+3);
+                    for (int x : new int[]{5,12,19}) {
+                        int y = x == 12 ? 15 : x == 5 ? 7 : 10;
+                        draw(canvas, x,3, x,y-2);
+                        draw(canvas, x,y+2, x,21);
+                        canvas.drawCircle(x,y,2,paint);
                     }
+                    break;
+                case "game":
+                    canvas.drawRoundRect(new RectF(3,7,21,17), 3, 3, paint);
+                    draw(canvas, 6,12,10,12); draw(canvas,8,10,8,14);
+                    canvas.drawCircle(15,11,1,paint); canvas.drawCircle(18,14,1,paint);
+                    break;
+                case "battery":
+                    canvas.drawRoundRect(new RectF(5,5,19,21), 2,2,paint);
+                    draw(canvas,9,3,15,3); draw(canvas,13,8,10,13,14,13,11,18);
+                    break;
+                case "wifi":
+                    canvas.drawArc(new RectF(2,4,22,22),220,100,false,paint);
+                    canvas.drawArc(new RectF(6,9,18,21),220,100,false,paint);
+                    canvas.drawCircle(12,19,1,paint);
+                    break;
+                case "display":
+                    canvas.drawRoundRect(new RectF(3,4,21,17), 2,2,paint);
+                    draw(canvas,12,17,12,21); draw(canvas,7,21,17,21);
+                    break;
+                case "chip":
+                    canvas.drawRoundRect(new RectF(6,6,18,18), 2,2,paint);
+                    canvas.drawRect(9,9,15,15,paint);
+                    for (int i : new int[]{9,15}) {
+                        draw(canvas,i,3,i,6); draw(canvas,i,18,i,21);
+                        draw(canvas,3,i,6,i); draw(canvas,18,i,21,i);
+                    }
+                    break;
+                case "code":
+                    draw(canvas,9,6,3,12,9,18); draw(canvas,15,6,21,12,15,18);
+                    draw(canvas,14,4,10,20);
+                    break;
+                case "key":
+                    canvas.drawCircle(8,8,4,paint);
+                    draw(canvas,11,11,20,20,17,20,17,17,14,17,14,14);
+                    break;
+                case "memory":
+                    canvas.drawRoundRect(new RectF(3,6,21,18), 1.7f,1.7f,paint);
+                    for (int x : new int[]{7,12,17}) {
+                        canvas.drawRect(x-1,9,x+1,14,paint);
+                        draw(canvas,x,18,x,21);
+                    }
+                    break;
+                case "storage":
+                    canvas.drawRoundRect(new RectF(3,4,21,20), 3,3,paint);
+                    draw(canvas,6,15,18,15);
+                    canvas.drawCircle(16,17.5f,1,paint);
+                    break;
+                case "thermal":
+                    canvas.drawRoundRect(new RectF(10,3,14,16),2,2,paint);
+                    canvas.drawCircle(12,18,3.8f,paint);
+                    draw(canvas,12,8,12,18); draw(canvas,16,6,19,6); draw(canvas,16,10,18,10);
                     break;
                 case "shield":
                     draw(canvas, 12,3, 20,6, 20,12, 18,16, 12,21, 6,16, 4,12, 4,6, 12,3);

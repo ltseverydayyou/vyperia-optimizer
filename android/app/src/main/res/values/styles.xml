@@ -4,8 +4,8 @@
     <string name="app_name">Vyperia Optimizer</string>
     <style name="OptimizerDark" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:colorAccent">#E1E6ED</item>
-        <item name="android:windowBackground">#000000</item>
+        <item name="android:colorAccent">#B99BFF</item>
+        <item name="android:windowBackground">#100B1A</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>

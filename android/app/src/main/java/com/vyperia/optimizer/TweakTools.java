@@ -44,10 +44,20 @@ final class TweakTools {
         }
         ui.cardText(card, "Graphics drivers", details);
         ui.gap(card, 8);
+        diagnostics(card, "Inspect GPU and renderer support", "perf-gpu-device");
+        ui.gap(card, 8);
         ui.push(card, ui.text("For OpenGL ES apps, ANGLE translates rendering to Vulkan. Games that already use Vulkan keep their own renderer.",
                 13, ui.muted, false));
         ui.linkShizuku(card);
         if (!ui.connected()) return;
+        LinearLayout presets = ui.card(ui.body);
+        ui.cardText(presets, "Graphics / app workload presets", "Choose a game or normal app, then review only the supported rendering and scheduling controls. GPU drivers are chosen separately.");
+        ui.gap(presets, 8);
+        ui.push(presets, ui.button("Choose app performance preset", true, this::pickGraphicsPresetApp));
+        LinearLayout compile = ui.card(ui.body);
+        ui.cardText(compile, "Profile-guided app compilation", "Compile selected user apps with Android ART's speed-profile compiler. Review each app's resulting compiler status.");
+        ui.gap(compile, 8);
+        ui.push(compile, ui.button("Select apps to optimize", false, this::batchCompile));
         LinearLayout pick = ui.card(ui.body);
         ui.cardText(pick, "Per-app graphics and Game Mode", "Choose a game or another app to see the options Android offers.");
         ui.gap(pick, 9);
@@ -70,6 +80,42 @@ final class TweakTools {
         graphicsResults(results);
     }
 
+    private void pickGraphicsPresetApp() {
+        if (ui.apps == null) { ui.tell("Reading apps", "Wait for installed apps to finish loading."); return; }
+        List<OptimizerState.App> eligible = new ArrayList<>();
+        for (OptimizerState.App app : ui.apps) if (app.allowed && app.info.enabled && !app.system()) eligible.add(app);
+        if (eligible.isEmpty()) { ui.tell("Graphics presets", "No eligible user apps found."); return; }
+        AppPicker.single(ui, "Choose app", eligible, this::chooseProfile);
+    }
+
+    private void batchCompile() {
+        if (!ui.needShell()) return;
+        if (ui.apps == null) { ui.tell("Reading apps", "Wait for installed apps to finish loading."); return; }
+        List<OptimizerState.App> eligible = new ArrayList<>();
+        for (OptimizerState.App app : ui.apps)
+            if (app.allowed && app.info.enabled && !app.system()) eligible.add(app);
+        if (eligible.isEmpty()) { ui.tell("App compilation", "No eligible user apps found."); return; }
+        AppPicker.multiple(ui, "Select up to 5 user apps", eligible, 5, picked ->
+                AppPicker.confirm(ui, "Optimize " + picked.size() + " selected apps?",
+                        "ART uses collected profiles and may do no compilation if no profile is available. The operation uses CPU and storage and can take several minutes. Each app's compiler status will be read back. No app data is removed.",
+                        "Compile profiles", picked, () -> {
+                    IOptimizerShell shell = ui.shell;
+                    ui.task("Compiling selected profiles...", () -> {
+                        StringBuilder result = new StringBuilder();
+                        for (OptimizerState.App app : picked) {
+                            result.append(app.name).append("\n");
+                            try {
+                                String issue = shell.appAction(app.pkg(), "compile");
+                                if (!issue.isEmpty()) result.append("Failed: ").append(issue);
+                                else result.append(shell.readOption("perf-dexopt:" + app.pkg()));
+                            } catch (Exception e) { result.append("Could not verify compilation."); }
+                            result.append("\n\n");
+                        }
+                        return result.toString().trim();
+                    }, result -> ui.tell("Compilation report", result));
+                }));
+    }
+
     private void graphicsResults(LinearLayout results) {
         results.removeAllViews();
         if (ui.apps == null) { ui.push(results, ui.text("Reading installed apps…", 13, ui.muted, false)); return; }
@@ -79,7 +125,7 @@ final class TweakTools {
             if (!app.allowed || !app.info.enabled || ui.onlyGames && !isGame(app) && !pinned(app)
                     || !(app.name + " " + app.pkg()).toLowerCase(Locale.ROOT).contains(query)) continue;
             if (++count > 15) break;
-            ui.push(results, ui.button(app.name, false, () -> graphicsApp(app)));
+            ui.push(results, ui.appChoice(app, () -> graphicsApp(app)));
             ui.gap(results, 6);
         }
         if (count == 0) ui.push(results, ui.text("No apps match this filter.", 13, ui.muted, false));
@@ -98,8 +144,10 @@ final class TweakTools {
         List<Runnable> actions = new ArrayList<>();
         JSONObject info = ui.device;
         String pkg = app.pkg();
+        MainActivity.add(labels, actions, "Workload profile (review supported controls)", () -> chooseProfile(app));
+        MainActivity.add(labels, actions, "Restore app performance settings", () -> restoreAppProfile(app));
         if (Build.VERSION.SDK_INT >= 29 && (info.optBoolean("angle") || info.optBoolean("native")))
-            MainActivity.add(labels, actions, "OpenGL ES backend", () -> angle(app));
+            MainActivity.add(labels, actions, "OpenGL ES backend / ANGLE (Vulkan)", () -> angle(app));
         if (Build.VERSION.SDK_INT >= 29 && (!info.optString("production").isEmpty() || !info.optString("developer").isEmpty()))
             MainActivity.add(labels, actions, "GPU driver preference", () -> driver(app));
         if (isGame(app) && info.optBoolean("game")) {
@@ -117,6 +165,8 @@ final class TweakTools {
                 app.name + " - Background activity", new String[]{"Android default", "Restrict", "Allow"},
                 new String[]{"default", "ignore", "allow"}, "Restriction can delay notifications and sync."));
         MainActivity.add(labels, actions, "Battery optimization", () -> batteryExemption(app));
+        MainActivity.add(labels, actions, "Measure memory & compiler status", () -> appPerformance(app));
+        MainActivity.add(labels, actions, "Inspect actual GPU API and rendering", () -> gpuReport(app));
         MainActivity.add(labels, actions, "Compile for speed", () -> action(app, "compile-speed", "Compile for speed",
                 "Compile application code for speed. May use additional storage and take time."));
         android.content.Intent launch = ui.getPackageManager().getLaunchIntentForPackage(pkg);
@@ -125,7 +175,7 @@ final class TweakTools {
             MainActivity.add(labels, actions, "Restart app", () -> restartGame(app, launch));
         }
         String note = isGame(app) ? "" : "\nNot registered as a game: Android Game Mode and its FPS cap are unavailable. Compatibility scaling is independent.";
-        ui.choose(app.name, pkg + note + "\nReopen the app after changing graphics settings.", labels, actions);
+        ui.chooseApp(app, app.name, pkg + note + "\nReopen the app after changing graphics settings.", labels, actions);
     }
 
     private void frameStats(OptimizerState.App app, android.content.Intent launch) {
@@ -153,7 +203,7 @@ final class TweakTools {
                         () -> apply(key, app.name + " - App render resolution", previous, target,
                                 "Android compatibility scaling changes the app buffer size, not the display resolution. Applying or restoring may close the app. Reopen it afterward."));
             }
-            ui.choose(app.name + " - " + CompatScale.describe(previous),
+            ui.chooseApp(app, app.name + " - " + CompatScale.describe(previous),
                     "Choose an Android-supported scaling preset. Game Mode FPS limits are unavailable for unregistered games.", labels, actions);
         });
     }
@@ -221,7 +271,7 @@ final class TweakTools {
     }
 
     private void customGame(OptimizerState.App app, String mode, String previous) {
-        new GameEditor(ui, app.name, mode, GameTuning.parse(previous), (tuning, activate) -> {
+        new GameEditor(ui, app, mode, GameTuning.parse(previous), (tuning, activate) -> {
             String detail = tuning.summary();
             if (!mode.equals("custom")) {
                 detail += activate ? "\n\nThis will also switch to Custom Game Mode."
@@ -254,6 +304,8 @@ final class TweakTools {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         String pkg = app.pkg();
+        MainActivity.add(labels, actions, "Workload profile (review supported controls)", () -> chooseProfile(app));
+        MainActivity.add(labels, actions, "Restore app performance settings", () -> restoreAppProfile(app));
         MainActivity.add(labels, actions, "Graphics and Game Mode", () -> graphicsApp(app));
         MainActivity.add(labels, actions, "Background activity", () -> pickRemote(DeviceOptions.BACK + pkg,
                 app.name + " · Background activity", new String[]{"Android default", "Restrict", "Allow"},
@@ -280,6 +332,9 @@ final class TweakTools {
                     });
                 }));
         if (app.info.enabled) {
+            MainActivity.add(labels, actions, "Measure memory & compiler status", () -> appPerformance(app));
+        MainActivity.add(labels, actions, "Inspect actual GPU API and rendering", () -> gpuReport(app));
+            if (!app.system()) MainActivity.add(labels, actions, "Reclaim cached process (safe)", () -> reclaimCached(app));
             MainActivity.add(labels, actions, "Compile for speed", () -> action(app, "compile-speed", "Compile for speed",
                     "Compile code for faster execution. Uses extra storage."));
             MainActivity.add(labels, actions, "Reset compiled code", () -> action(app, "compile-reset", "Reset compiled code",
@@ -291,7 +346,7 @@ final class TweakTools {
         }
         if (app.system() && ui.state.backup("app:" + pkg) == null)
             MainActivity.add(labels, actions, "Remove for this profile", () -> remove(app));
-        ui.choose(app.name + " · Tools", pkg, labels, actions);
+        ui.chooseApp(app, app.name + " \u00b7 Tools", pkg, labels, actions);
     }
 
     private void batteryExemption(OptimizerState.App app) {
@@ -322,10 +377,130 @@ final class TweakTools {
                         "Android removes this optional system app from the current user. Recovery uses Android’s existing system copy to reinstall it. Freezing is the more reversible way to keep app data and updates."));
     }
 
+    private void gpuReport(OptimizerState.App app) {
+        IOptimizerShell shell = ui.shell;
+        ui.task("Inspecting renderer...", () -> shell.readOption("perf-gpu:" + app.pkg()),
+                text -> ui.tell(app.name + " / GPU API report", text));
+    }
+
+    private void chooseProfile(OptimizerState.App app) {
+        if (!ui.needShell()) return;
+        ui.singles(app.name + " / Workload profile",
+                new String[]{"Rendering / responsiveness", "Reduce background and GPU load"}, name -> {
+            IOptimizerShell shell = ui.shell;
+            boolean conserve = name.startsWith("Reduce");
+            ui.task("Discovering supported changes...", () -> AppPerformanceProfile.read(ui, shell, app, conserve),
+                    choices -> reviewProfile(app, shell, choices));
+        });
+    }
+
+    private void reviewProfile(OptimizerState.App app, IOptimizerShell shell, List<AppPerformanceProfile.Choice> choices) {
+        if (choices.isEmpty()) { ui.tell(app.name, "No supported changes are needed or available. Existing settings remain untouched."); return; }
+        String[] labels = new String[choices.size()];
+        boolean[] selected = new boolean[choices.size()];
+        for (int i = 0; i < labels.length; i++) {
+            AppPerformanceProfile.Choice row = choices.get(i);
+            labels[i] = row.label + "\nCurrent: " + DeviceOptions.description(row.key, row.before)
+                    + " -> " + DeviceOptions.description(row.key, row.target);
+        }
+        ui.dialogBuilder().setTitle("Select individual changes")
+                .setMultiChoiceItems(labels, selected, (dialog, index, enabled) -> selected[index] = enabled)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Review", (dialog, which) -> {
+                    List<AppPerformanceProfile.Choice> chosen = new ArrayList<>();
+                    for (int i = 0; i < selected.length; i++) if (selected[i]) chosen.add(choices.get(i));
+                    if (chosen.isEmpty()) return;
+                    ui.confirm("Apply " + chosen.size() + " selected changes?",
+                            "Vyperia saves previous values and verifies every change. It attempts rollback if an operation fails. Background restrictions may delay notifications, and Android can change standby priority again. Render resolution or mode changes may affect or restart the app. Actual performance depends on workload.",
+                            "Apply profile", () -> ui.task("Applying app profile...",
+                                    () -> AppPerformanceProfile.apply(ui, shell, app, chosen),
+                                    count -> ui.announce("Verified " + count + " setting changes")));
+                }).show();
+    }
+
+    private void restoreAppProfile(OptimizerState.App app) {
+        if (!ui.needShell()) return;
+        String suffix = ":" + app.pkg();
+        List<OptimizerState.Backup> records = new ArrayList<>();
+        for (OptimizerState.Backup backup : ui.state.backups()) {
+            if (backup.key.endsWith(suffix) && (backup.key.startsWith(DeviceOptions.ANGLE)
+                    || backup.key.startsWith(DeviceOptions.DRIVER) || backup.key.startsWith(DeviceOptions.GAME)
+                    || backup.key.startsWith(DeviceOptions.CUSTOM) || backup.key.startsWith(DeviceOptions.COMPAT)
+                    || backup.key.startsWith(DeviceOptions.BACK) || backup.key.startsWith(DeviceOptions.METERED)
+                    || backup.key.startsWith(DeviceOptions.EXEMPT) || backup.key.startsWith(DeviceOptions.STANDBY)))
+                records.add(backup);
+        }
+        if (records.isEmpty()) { ui.tell(app.name, "No saved performance changes for this app."); return; }
+        // Restore custom Game Mode selection before its intervention configuration.
+        records.sort(java.util.Comparator.comparingInt(r -> r.key.startsWith(DeviceOptions.GAME) ? 0 : r.key.startsWith(DeviceOptions.CUSTOM) ? 2 : 1));
+        String[] names = new String[records.size()];
+        boolean[] selected = new boolean[records.size()];
+        for (int i = 0; i < names.length; i++) {
+            OptimizerState.Backup b = records.get(i);
+            names[i] = b.label + "\nRestore: " + DeviceOptions.description(b.key, b.original);
+        }
+        ui.dialogBuilder().setTitle("Restore selected app settings")
+                .setMultiChoiceItems(names, selected, (dialog, index, enabled) -> selected[index] = enabled)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Restore", (dialog, which) -> {
+                    IOptimizerShell shell = ui.shell;
+                    ui.task("Restoring backed-up settings...", () -> {
+                        StringBuilder result = new StringBuilder();
+                        for (int i = 0; i < selected.length; i++) if (selected[i]) {
+                            OptimizerState.Backup b = records.get(i);
+                            try { ui.state.restore(shell, b); result.append(b.label).append(": restored\n"); }
+                            catch (Exception e) { result.append(b.label).append(": not restored; review in Recovery\n"); }
+                        }
+                        return result.length() == 0 ? "No settings selected." : result.toString();
+                    }, message -> ui.tell(app.name + " / Recovery", message));
+                }).show();
+    }
+
+    private void diagnostics(LinearLayout card, String title, String key) {
+        ui.push(card, ui.button(title, false, () -> {
+            if (!ui.needShell()) return;
+            IOptimizerShell shell = ui.shell;
+            ui.task("Reading " + title + "...", () -> shell.readOption(key),
+                    report -> ui.tell(title, report));
+        }));
+        ui.gap(card, 6);
+    }
+
+    private void appPerformance(OptimizerState.App app) {
+        String pkg = app.pkg();
+        IOptimizerShell shell = ui.shell;
+        ui.task("Reading app performance...", () -> shell.readOption("perf-app-memory:" + pkg)
+                        + "\n\nART compiler status:\n" + shell.readOption("perf-dexopt:" + pkg),
+                report -> ui.tell(app.name + " \u00B7 Performance", report));
+    }
+
+    private void reclaimCached(OptimizerState.App app) {
+        ui.confirm("Reclaim cached " + app.name + "?", "Android only kills background processes it considers safe to reclaim. Active services remain protected and the app can start again normally. This is not a permanent RAM boost.", "Reclaim cached process", () -> {
+            IOptimizerShell shell = ui.shell;
+            String key = "perf-app-pss:" + app.pkg();
+            ui.task("Reclaiming cached process...", () -> {
+                long before = Long.parseLong(shell.readOption(key));
+                if (before == 0) return "No running process reported.";
+                if (before < 0) return "Android could not report memory. Nothing changed.";
+                MainActivity.require(shell.appAction(app.pkg(), "kill-cached"));
+                Thread.sleep(1000);
+                long after = Long.parseLong(shell.readOption(key));
+                if (after < 0) return "Android accepted the safe reclaim request; memory readback unavailable.";
+                return String.format(Locale.ROOT, "Reported PSS before: %.1f MiB\nReported PSS after: %.1f MiB\nDifference: %.1f MiB\n\nIf Android considers the app active or restarts it, memory may not decrease.", before/1024.0, after/1024.0, (before-after)/1024.0);
+            }, report -> ui.tell(app.name + " \u00B7 Reclaim result", report));
+        });
+    }
+
     void power() {
         LinearLayout access = ui.card(ui.body);
         ui.cardText(access, "Battery controls", "Review Battery Saver, standby, and the radios that remain active in the background.");
         ui.linkShizuku(access);
+        new SectionPresets(ui).card("Battery");
+        LinearLayout telemetry = ui.card(ui.body);
+        ui.cardText(telemetry, "System performance diagnostics", "Read real kernel memory pressure and Android thermal status. No settings are changed.");
+        ui.gap(telemetry, 8);
+        diagnostics(telemetry, "Memory pressure & swap", "perf-memory");
+        diagnostics(telemetry, "Thermal status & temperatures", "perf-thermal");
         LinearLayout manual = ui.card(ui.body);
         String saver = ui.state.read("battery_saver");
         ui.cardText(manual, "Battery Saver", saver.equals("1") ? "On" : "Off");
@@ -363,6 +538,11 @@ final class TweakTools {
         LinearLayout access = ui.card(ui.body);
         ui.cardText(access, "Network", "Use Android’s Private DNS or adjust radio scanning and handoff behavior.");
         ui.linkShizuku(access);
+        new SectionPresets(ui).card("Network");
+        LinearLayout telemetry = ui.card(ui.body);
+        ui.cardText(telemetry, "Wi-Fi radio diagnostics", "Actual RSSI, TX/RX link rates and retry rate. Useful when identifying a weak or congested network.");
+        ui.gap(telemetry, 8);
+        diagnostics(telemetry, "Measure Wi-Fi link", "perf-wifi");
         if (ui.connected() && ui.device.optBoolean("dataSaver")) {
             LinearLayout data = ui.card(ui.body);
             ui.cardText(data, "Data Saver", "Limit background data on metered networks.");
@@ -399,7 +579,7 @@ final class TweakTools {
                     LinearLayout content = ui.column();
                     content.setPadding(ui.dp(22), ui.dp(10), ui.dp(22), 0);
                     ui.push(content, input);
-                    new AlertDialog.Builder(ui).setTitle("Private DNS hostname").setView(content)
+                    ui.dialogBuilder().setTitle("Private DNS hostname").setView(content)
                             .setNegativeButton("Cancel", null).setPositiveButton("Review", (d, n) -> {
                                 try { dnsApply(previous, "hostname," + DeviceOptions.host(input.getText().toString())); }
                                 catch (IllegalArgumentException e) { ui.tell("Invalid hostname", "Enter a provider hostname such as dns.google."); }
@@ -418,6 +598,7 @@ final class TweakTools {
         LinearLayout access = ui.card(ui.body);
         ui.cardText(access, "Display and input", "Available modes depend on your screen and phone manufacturer.");
         ui.linkShizuku(access);
+        new SectionPresets(ui).card("Display");
         Set<Integer> rates = new TreeSet<>();
         Display panel = ui.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
         if (panel != null) {
@@ -539,7 +720,7 @@ final class TweakTools {
         ui.push(fields, ui.text(b, 14, ui.text, true));
         Spinner right = select(bv, bi);
         ui.push(fields, right);
-        new AlertDialog.Builder(ui).setTitle(title).setView(fields).setNegativeButton("Cancel", null)
+        ui.dialogBuilder().setTitle(title).setView(fields).setNegativeButton("Cancel", null)
                 .setPositiveButton("Review", (dialog, row) -> review.accept(left.getSelectedItemPosition(), right.getSelectedItemPosition()))
                 .show();
     }

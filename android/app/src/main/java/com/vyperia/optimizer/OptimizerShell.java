@@ -109,6 +109,10 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
         try {
             checkPackage(pkg, false);
             switch (action) {
+                case "kill-cached":
+                    ApplicationInfo target = checkPackage(pkg, false);
+                    if (PackageRules.system(target)) return "System apps are not eligible for this action.";
+                    return error(run("/system/bin/am", "kill", "--user", user, pkg));
                 case "stop": return error(run("/system/bin/am", "force-stop", "--user", user, pkg));
                 case "compile": return error(runFor(60, "/system/bin/cmd", "package", "compile", "-m", "speed-profile", pkg));
                 case "compile-speed": return error(runFor(90, "/system/bin/cmd", "package", "compile", "-m", "speed", pkg));
@@ -120,6 +124,19 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
 
     @Override public String readOption(String id) {
         requireApp();
+        if ("perf-gpu-device".equals(id)) {
+            JSONObject cap = info();
+            return GpuDiagnostics.device(prop("ro.hardware.egl"), prop("ro.hardware.vulkan"),
+                    prop("debug.hwui.renderer"), cap.optBoolean("angle"),
+                    cap.optString("production"), cap.optString("developer"));
+        }
+        if ("perf-memory".equals(id)) return PerformanceDiagnostics.memory(
+                run("/system/bin/cat", "/proc/meminfo").text,
+                run("/system/bin/cat", "/proc/pressure/memory").text);
+        if ("perf-thermal".equals(id)) return PerformanceDiagnostics.thermal(
+                run("/system/bin/dumpsys", "thermalservice").text);
+        if ("perf-wifi".equals(id)) return PerformanceDiagnostics.wifi(
+                run("/system/bin/cmd", "wifi", "status").text);
         if (id.equals(DeviceOptions.DISPLAY_SIZE)) return DisplayOverride.read()[1];
         if (id.equals("display-native-size")) return DisplayOverride.read()[0];
         if (id.equals(DeviceOptions.DNS)) return pair("global", DeviceOptions.DNS_KEYS);
@@ -136,6 +153,20 @@ public final class OptimizerShell extends IOptimizerShell.Stub {
         String pkg = packageFrom(id);
         if (id.startsWith(DeviceOptions.REMOVAL)) return installedState(pkg);
         ApplicationInfo app = checkPackage(pkg, false);
+        if (id.startsWith("perf-gpu:")) return GpuDiagnostics.observed(
+                runFor(12, "/system/bin/dumpsys", "gpu").text, pkg,
+                runFor(8, "/system/bin/dumpsys", "gfxinfo", pkg).text,
+                run("/system/bin/pidof", pkg).text);
+        if (id.startsWith("perf-app-memory:")) return PerformanceDiagnostics.appMemory(
+                output(run("/system/bin/dumpsys", "meminfo", pkg)));
+        if (id.startsWith("perf-app-pss:")) return Long.toString(PerformanceDiagnostics.pss(
+                output(run("/system/bin/dumpsys", "meminfo", pkg))));
+        if (id.startsWith("perf-dexopt:")) {
+            Result report = run("/system/bin/cmd", "package", "art", "dump", pkg);
+            if (!error(report).isEmpty() || !report.text.contains("[status="))
+                report = run("/system/bin/dumpsys", "package", pkg);
+            return PerformanceDiagnostics.dexopt(report.text);
+        }
         if (id.startsWith(DeviceOptions.FRAME)) return FrameStats.read(pkg);
         if (id.startsWith(DeviceOptions.ANGLE)) return angleRead(pkg);
         if (id.startsWith(DeviceOptions.DRIVER)) return driverRead(pkg);

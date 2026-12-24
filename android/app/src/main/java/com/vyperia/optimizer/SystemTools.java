@@ -13,6 +13,14 @@ final class SystemTools {
     SystemTools(MainActivity ui) { this.ui = ui; }
 
     void developer() {
+        LinearLayout presets = ui.card(ui.body);
+        ui.cardText(presets, "Developer presets", "Review diagnostic switches separately from performance controls.");
+        ui.gap(presets, 9);
+        ui.control(presets, "Clean screen diagnostics", "Remove extra touch and pointer overlays, and stop verbose Wi-Fi logs if supported.", "Shizuku",
+                () -> diagnosticsPreset(false));
+        ui.gap(presets, 7);
+        ui.control(presets, "Input troubleshooting", "Show touch markers and pointer movement temporarily; this is a diagnostic preset, not a boost.", "Shizuku",
+                () -> diagnosticsPreset(true));
         LinearLayout settings = ui.card(ui.body);
         ui.cardText(settings, "Developer options", "Open Android’s Developer options for wireless debugging, pairing and other device-specific controls.");
         ui.gap(settings, 10);
@@ -44,6 +52,15 @@ final class SystemTools {
     }
 
     void android() {
+        LinearLayout presets = ui.card(ui.body);
+        ui.cardText(presets, "Device presets", "Choose practical screen and touch preferences. These do not increase CPU or GPU speed.");
+        ui.gap(presets, 9);
+        ui.control(presets, "Power-friendly screen", "Adaptive brightness, a shorter idle screen timeout and optional quiet haptics.", null,
+                () -> reviewPreset("Power-friendly screen", "Adaptive brightness varies with surroundings; shorter screen timeouts may interrupt reading.",
+                        new String[]{"screen_brightness_mode", "screen_off_timeout", "haptic_feedback_enabled"},
+                        new String[]{"Adaptive brightness", "Screen timeout (30 seconds)", "Touch vibration"}, new String[]{"1", "30000", "0"}));
+        ui.gap(presets, 7);
+        ui.control(presets, "Quiet touch controls", "Choose which interaction sounds or vibration to turn off.", null, this::quiet);
         LinearLayout access = ui.card(ui.body);
         ui.cardText(access, "Android settings access", ui.connected() ? "Shizuku is connected."
                 : Settings.System.canWrite(ui) ? "Android allows Vyperia to edit basic system settings." :
@@ -85,10 +102,12 @@ final class SystemTools {
 
     void profiles() {
         LinearLayout card = ui.card(ui.body);
-        ui.cardText(card, "Profiles", "Review a group of changes before applying it.");
+        ui.cardText(card, "General presets", "Select only the changes you want. Review exact previous values and restore them in Recovery.");
         ui.gap(card, 10);
         ui.control(card, "Faster transitions", "Set animation scales to 0.5× and disable window blur where supported.",
                 "Shizuku", this::fast);
+        ui.gap(card, 7);
+        ui.control(card, "Standard Android motion", "Restore 1x transition duration and supported window blur preferences.", "Shizuku", this::normalMotion);
         ui.gap(card, 7);
         ui.control(card, "Lower idle radio use", "Turn off background location scanning and cellular standby on Wi-Fi.",
                 "Shizuku", this::idle);
@@ -106,21 +125,97 @@ final class SystemTools {
             labels.add("Disable window blur");
             values.add("1");
         }
-        review("Faster transitions", "", keys.toArray(new String[0]), labels.toArray(new String[0]), values.toArray(new String[0]));
+        reviewPreset("Faster transitions", "Shortens transitions, not CPU/GPU workload throughput.", keys.toArray(new String[0]), labels.toArray(new String[0]), values.toArray(new String[0]));
     }
 
     private void idle() {
-        review("Lower idle radio use", "Location fixes and Wi-Fi-to-cellular handoff may take longer.",
+        reviewPreset("Lower idle radio use", "Location fixes and Wi-Fi-to-cellular handoff may take longer.",
                 new String[]{"mobile_data_always_on", "wifi_scan_always_enabled", "ble_scan_always_enabled"},
                 new String[]{"Keep mobile data active", "Wi-Fi scanning", "Bluetooth scanning"},
                 new String[]{"0", "0", "0"});
     }
 
     private void quiet() {
-        review("Quiet touch controls", "",
+        reviewPreset("Quiet touch controls", "Convenience settings, not a performance benchmark.",
                 new String[]{"sound_effects_enabled", "haptic_feedback_enabled", "dtmf_tone"},
                 new String[]{"Touch sounds", "Touch vibration", "Dial pad tones"},
                 new String[]{"0", "0", "0"});
+    }
+
+    private void normalMotion() {
+        List<String> keys = new ArrayList<>(Arrays.asList(AndroidTools.ANIMATIONS));
+        List<String> labels = new ArrayList<>(Arrays.asList(AndroidTools.ANIMATION_NAMES));
+        List<String> values = new ArrayList<>(Arrays.asList("1", "1", "1"));
+        if (ui.device.optBoolean("blur")) {
+            keys.add("disable_window_blurs"); labels.add("Disable window blur"); values.add("0");
+        }
+        reviewPreset("Standard Android motion", "Restores the selected visual preferences. Recovery retains original values.",
+                keys.toArray(new String[0]), labels.toArray(new String[0]), values.toArray(new String[0]));
+    }
+
+    private void diagnosticsPreset(boolean troubleshooting) {
+        List<String> keys = new ArrayList<>(Arrays.asList("show_touches", "pointer_location"));
+        List<String> labels = new ArrayList<>(Arrays.asList("Show taps", "Pointer location"));
+        List<String> values = new ArrayList<>(Arrays.asList(troubleshooting ? "1" : "0", troubleshooting ? "1" : "0"));
+        if (!troubleshooting && ui.device.optBoolean("wifiLog")) {
+            keys.add(DeviceOptions.WIFI_LOG); labels.add("Wi-Fi verbose logging"); values.add("0");
+        }
+        reviewPreset(troubleshooting ? "Input troubleshooting" : "Clean screen diagnostics",
+                troubleshooting ? "Diagnostic overlays are visible and may add overhead. Restore them after testing." :
+                "Removes optional overlays and extra logging; it does not change thermal, debugging access or network settings.",
+                keys.toArray(new String[0]), labels.toArray(new String[0]), values.toArray(new String[0]));
+    }
+
+    private void reviewPreset(String name, String detail, String[] keys, String[] labels, String[] values) {
+        IOptimizerShell shell = ui.connected() ? ui.shell : null;
+        ui.task("Reading supported preset controls...", () -> {
+            List<PresetOption> options = new ArrayList<>();
+            for (int i = 0; i < keys.length; i++) {
+                if (shell == null && !DeviceOptions.canWriteLocally(keys[i])) continue;
+                try {
+                    String before = ui.state.read(shell, keys[i]);
+                    if (!OptimizerState.equiv(before, values[i]))
+                        options.add(new PresetOption(keys[i], labels[i], before, values[i]));
+                } catch (Exception ignored) { }
+            }
+            return options;
+        }, options -> {
+            if (options.isEmpty()) {
+                if (shell == null && !DeviceOptions.canWriteLocally(keys[0])) { ui.needShell(); return; }
+                ui.tell(name, "No supported changes are needed or available. Existing settings remain untouched.");
+                return;
+            }
+            String[] choices = new String[options.size()];
+            boolean[] selected = new boolean[options.size()];
+            for (int i = 0; i < choices.length; i++) {
+                PresetOption option = options.get(i);
+                choices[i] = option.label + "\nCurrent: " + MainActivity.describe(option.key, option.before) +
+                        " -> " + MainActivity.describe(option.key, option.target);
+            }
+            ui.dialogBuilder().setTitle(name + " / select changes").setMultiChoiceItems(choices, selected,
+                    (dialog, index, enabled) -> selected[index] = enabled)
+                    .setNegativeButton("Cancel", null).setPositiveButton("Review", (dialog, which) -> {
+                List<String> k = new ArrayList<>(), l = new ArrayList<>(), b = new ArrayList<>(), v = new ArrayList<>();
+                for (int i = 0; i < selected.length; i++) if (selected[i]) {
+                    PresetOption option = options.get(i);
+                    if (!ui.needAccess(option.key)) return;
+                    k.add(option.key); l.add(option.label); b.add(option.before); v.add(option.target);
+                }
+                if (k.isEmpty()) return;
+                ui.confirm("Apply " + k.size() + " selected changes?", detail + "\n\nPrevious values are saved in Recovery. Android readback is verified; partial failures attempt rollback.",
+                        "Apply", () -> ui.task("Applying preset...", () -> ui.state.applyProfile(shell, k.toArray(new String[0]),
+                                l.toArray(new String[0]), b.toArray(new String[0]), v.toArray(new String[0])), count -> {
+                            ui.render(false); ui.announce("Verified " + count + " setting changes");
+                        }));
+            }).show();
+        });
+    }
+
+    private static final class PresetOption {
+        final String key, label, before, target;
+        PresetOption(String key, String label, String before, String target) {
+            this.key = key; this.label = label; this.before = before; this.target = target;
+        }
     }
 
     private void review(String name, String detail, String[] keys, String[] labels, String[] values) {

@@ -2,7 +2,7 @@
 
 Vyperia Optimizer is a free Android app for debloating, cleanup, and performance tuning. Install it on Android 8.0 or later. Individual controls depend on your Android version, phone, and apps.
 
-[Download the signed APK](https://github.com/ltseverydayyou/vyperia-optimizer/releases/latest/download/Vyperia-Optimizer.apk)
+[Download the signed APK](https://github.com/ltseverydayyou/vyperia-optimizer/releases/download/v1.2.0-android/Vyperia-Optimizer.apk)
 
 - **Graphics and games** offer per-app native OpenGL ES or ANGLE on Vulkan, vendor or system driver preferences, and supported Game Modes. Choose **Tweaks → Graphics → your game → Game resolution and FPS** to enter a percentage, a target size in pixels, or an FPS cap. Review the fullscreen estimate and optionally activate Custom Game Mode when applying it. Use **Restart game** to reopen a supported game.
 - **Display** shows supported refresh rates and lets you adjust minimum and maximum limits. It also includes custom animation multipliers and screen timeouts, font size, adaptive brightness, rotation, and supported input and appearance settings.
@@ -35,9 +35,40 @@ No thermal protection is disabled. Unsupported charging thresholds on NX809J are
 
 Run the local regression checks with `bash tools/test-optimizer.sh`. These exercise resolution presets, frame timestamp parsing and kernel capability validation without changing any system setting.
 
+## Android 1.2.0 performance lab
+
+The new Vyperia interface uses native transitions, responsive control tiles, status indicators and an optional reduced-motion setting. Existing themes are preserved.
+
+- Root: dynamically discover supported CPU clock and boost choices, GPU limits, kernel memory/writeback, I/O and network controls, including appropriate verified NX819J touch/charging interfaces. Unknown or read-only controls are not presented as writable. Changes are session-bound, backed up and read back, with ordinary thermal limits retained.
+- Kernel pressure: inspect CPU, memory and I/O stall percentages, available memory, swap and pending writes rather than treating low free RAM as a problem.
+- Shizuku: compile profiles for up to five individually selected eligible user apps with ART, inspect compiler filter/reason and per-app PSS/RSS/swap, and ask Android to kill only safely reclaimable cached processes. The measured PSS difference is not guaranteed permanently freed RAM.
+- Power and Network report actual thermal pressure, available RAM, Wi-Fi signal, TX/RX rates and retry share. Link rate is not internet speed.
+- General > Performance lab runs three bounded local SHA-256, memory copy and synced storage write microbenchmarks, optionally compares with a saved baseline, and aborts when thermal pressure is severe. Tests have no root requirement and do not estimate game FPS.
+
+The refined 1.2.0 interface uses a custom animated battery circuit illustration tied to the actual charge broadcast, varied panel geometry, stronger navigation icons and native themed dialogs. It stops decorative charging motion when unplugged or hidden.
+
+- Expanded root discovery exposes advertised GPU wake clocks, UFS frequencies and governors, supported Android task-group utilization clamps and scheduler hints, and additional I/O/TCP controls. On the RedMagic NX819J test device the read-only capability scan found 51 writable controls; other phones may have fewer or different controls.
+- Graphics > GPU capabilities reports device drivers. Per-app tools report observed GLES/Vulkan/ANGLE usage, Android UI pipeline and GPU memory where supported. Driver preferences select native OpenGL ES or ANGLE (OpenGL ES translated to Vulkan) when available. They cannot turn an arbitrary native Vulkan application into OpenGL ES, and do not guarantee FPS improvements.
+- Per-app workload profiles review individual supported changes and save/verify them before applying, including game mode, app render resolution and background policy; restore selected backed-up values from the app tools.
+- GPU Render Lab measures the actual optimizer's OpenGL ES renderer via a fixed 720p offscreen shader, waiting for GPU completion and reporting median/P95 times. It is not game FPS and does not change drivers. The first successful sample is a baseline.
+
+App selection, Graphics results, per-app tools and batch confirmation lists use actual installed launcher icons, including enabled icon aliases when supported. Search pickers by app name or package identifier. Icons are loaded off the UI thread through a bounded cache.
+
+### Reviewable presets and Shizuku release sources
+
+General, Graphics, Battery, Network, Display, Root, Developer and Android sections now offer purpose-specific presets. Review individual supported controls, opt into each change, and confirm the exact values. Root profiles use the current boot's advertised kernel values and roll back in reverse order when a write or verification fails; Android and per-app changes are backed up in Recovery. No preset disables thermal protection or claims guaranteed FPS gains.
+
+The Shizuku card defaults to the independent [thedjchi fork](https://github.com/thedjchi/Shizuku/releases/latest), which adds Android 17 support, and retains [original RikkaApps Shizuku](https://github.com/RikkaApps/Shizuku/releases/latest) as an option. Download progress reports transferred bytes and total when known; otherwise it is indeterminate. Downloads can be cancelled or retried and are tracked across screen changes. The optimizer checks the APK package and expected release signing certificate and size, plus GitHub's SHA-256 digest when supplied. The two providers share a package name but differ in signing keys; Android cannot update one over the other. The app warns and never automatically uninstalls an existing Shizuku or bypasses Android installation consent.
+
+Run all local regressions:
+
+    bash tools/test-optimizer.sh
+    bash tools/test-root-kernel.sh
+    bash tools/test-performance.sh
+
 ## Permissions and device support
 
-Start [Shizuku](https://shizuku.rikka.app/), then authorize Vyperia once to apply advanced tweaks or manage apps. Vyperia reconnects whenever the authorized service is running. Use **Settings → Shizuku** to pause auto-connect or download the latest official APK. If the Shizuku service stops, start it again using your usual method.
+Start [Shizuku](https://shizuku.rikka.app/), then authorize Vyperia once to apply advanced tweaks or manage apps. Vyperia reconnects whenever the authorized service is running. Use **Settings → Shizuku** to pause auto-connect or choose and download the latest recommended fork or official APK. If the Shizuku service stops, start it again using your usual method.
 
 Without Shizuku, grant **Modify system settings** to change screen timeout, text size, rotation, adaptive brightness and input feedback. **Tweaks → Android** also links to Android’s own settings. **Tweaks → Developer** offers charging behavior, touch overlays, supported multi-window controls and a shortcut to Android’s Developer options. Recovery tracks direct settings changes from both access methods.
 
